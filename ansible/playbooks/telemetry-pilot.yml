@@ -1,0 +1,23 @@
+---
+- name: Wait for the pilot guests to finish initialization
+  hosts: pilot_siem:pilot_agent
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait for cloud-init before installing packages
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+- name: Install the private Wazuh server
+  hosts: pilot_siem
+  become: true
+  gather_facts: false
+  roles:
+    - pilot_siem
+
+- name: Install logging on the DMZ pilot host
+  hosts: pilot_agent
+  become: true
+  gather_facts: false
+  roles:
+    - pilot_agent

@@ -2,6 +2,7 @@ variable "firewall_eni_id" { type = string }
 variable "firewall_ami_id" { type = string }
 variable "lab_egress" { type = bool }
 variable "firewall_instance_type" { type = string }
+variable "firewall_eip_allocation_id" { type = string }
 
 resource "aws_iam_role" "firewall" {
   name = "secucorp-firewall"
@@ -72,3 +73,9 @@ resource "aws_instance" "firewall" {
 }
 
 output "instance_id" { value = aws_instance.firewall.id }
+
+resource "aws_eip_association" "install_egress" {
+  count         = var.lab_egress ? 1 : 0
+  allocation_id = var.firewall_eip_allocation_id
+  instance_id   = aws_instance.firewall.id
+}

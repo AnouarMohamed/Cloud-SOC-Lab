@@ -69,6 +69,10 @@ variable "firewall_instance_type" {
     error_message = "Choose t3.medium or the Free Tier eligible t3.small."
   }
 }
+variable "enable_telemetry_pilot" {
+  type    = bool
+  default = false
+}
 variable "budget_usd" {
   type    = number
   default = 50
@@ -114,20 +118,33 @@ module "network" {
 }
 
 module "compute" {
-  source                 = "../../modules/compute"
-  firewall_eni_id        = module.network.firewall_eni_id
-  firewall_ami_id        = data.aws_ami.firewall.id
-  firewall_instance_type = var.firewall_instance_type
-  lab_egress             = var.lab_egress
+  source                     = "../../modules/compute"
+  firewall_eni_id            = module.network.firewall_eni_id
+  firewall_ami_id            = data.aws_ami.firewall.id
+  firewall_instance_type     = var.firewall_instance_type
+  firewall_eip_allocation_id = module.network.firewall_eip_allocation_id
+  lab_egress                 = var.lab_egress
 }
 
 module "schedule" {
   source       = "../../modules/schedule"
-  instance_ids = [module.compute.instance_id]
+  instance_ids = concat([module.compute.instance_id], flatten(module.telemetry[*].instance_ids))
   account_id   = var.account_id
   region       = var.region
   timezone     = var.stop_timezone
   stop_cron    = var.stop_cron
+}
+
+module "telemetry" {
+  count             = var.enable_telemetry_pilot ? 1 : 0
+  source            = "../../modules/telemetry"
+  ami_id            = data.aws_ami.firewall.id
+  subnet_ids        = module.network.subnet_ids
+  vpc_id            = module.network.vpc_id
+  s3_prefix_list_id = module.network.s3_prefix_list_id
+  account_id        = var.account_id
+  region            = var.region
+  lab_egress        = var.lab_egress
 }
 
 resource "aws_budgets_budget" "lab" {
@@ -150,3 +167,4 @@ resource "aws_budgets_budget" "lab" {
 }
 
 output "firewall_instance_id" { value = module.compute.instance_id }
+output "transfer_bucket" { value = one(module.telemetry[*].transfer_bucket) }

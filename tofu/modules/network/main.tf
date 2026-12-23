@@ -108,10 +108,9 @@ resource "aws_route" "install_egress" {
 }
 
 resource "aws_eip" "firewall" {
-  count             = var.lab_egress ? 1 : 0
-  domain            = "vpc"
-  network_interface = aws_network_interface.firewall.id
-  depends_on        = [aws_internet_gateway.lab, aws_route.edge_internet]
+  count      = var.lab_egress ? 1 : 0
+  domain     = "vpc"
+  depends_on = [aws_internet_gateway.lab, aws_route.edge_internet]
 }
 
 resource "aws_security_group" "endpoint" {
@@ -146,3 +145,7 @@ resource "aws_vpc_endpoint" "s3" {
 }
 
 output "firewall_eni_id" { value = aws_network_interface.firewall.id }
+output "vpc_id" { value = aws_vpc.lab.id }
+output "subnet_ids" { value = { for name, subnet in aws_subnet.lab : name => subnet.id } }
+output "s3_prefix_list_id" { value = aws_vpc_endpoint.s3.prefix_list_id }
+output "firewall_eip_allocation_id" { value = one(aws_eip.firewall[*].id) }

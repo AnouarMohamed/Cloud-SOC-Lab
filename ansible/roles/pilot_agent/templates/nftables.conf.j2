@@ -1,0 +1,9 @@
+flush ruleset
+
+table inet secucorp_telemetry {
+  chain input {
+    type filter hook input priority filter; policy accept;
+    ip protocol icmp icmp type echo-request limit rate 20/second burst 40 packets log prefix "secucorp-icmp " counter
+    ct state new tcp flags & (syn | ack) == syn limit rate 20/second burst 40 packets log prefix "secucorp-new-tcp " counter
+  }
+}

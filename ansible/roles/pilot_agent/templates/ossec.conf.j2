@@ -1,0 +1,22 @@
+<ossec_config>
+  <client>
+    <server>
+      <address>172.16.40.20</address>
+      <port>1514</port>
+      <protocol>tcp</protocol>
+    </server>
+    <enrollment>
+      <enabled>yes</enabled>
+      <agent_name>secucorp-s1</agent_name>
+    </enrollment>
+  </client>
+  <localfile>
+    <log_format>journald</log_format>
+    <location>journald</location>
+    <filter field="_TRANSPORT">^kernel$</filter>
+  </localfile>
+  <localfile>
+    <log_format>audit</log_format>
+    <location>/var/log/audit/audit.log</location>
+  </localfile>
+</ossec_config>

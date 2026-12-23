@@ -1,0 +1,14 @@
+---
+plugin: amazon.aws.aws_ec2
+regions: [eu-west-3]
+filters:
+  tag:Project: SecuCorpCloudSOC
+  tag:SecuCorpAnsible: [pilot_siem, pilot_agent]
+  instance-state-name: running
+hostnames: [instance-id]
+compose:
+  ansible_aws_ssm_instance_id: instance_id
+keyed_groups:
+  - key: tags.SecuCorpAnsible
+    prefix: ""
+    separator: ""

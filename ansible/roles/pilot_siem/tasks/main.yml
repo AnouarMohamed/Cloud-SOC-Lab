@@ -1,0 +1,99 @@
+---
+- name: Create protected installer directory
+  ansible.builtin.file:
+    path: /root/secucorp-wazuh
+    state: directory
+    owner: root
+    mode: "0700"
+
+- name: Prepare protected installer log
+  ansible.builtin.file:
+    path: /var/log/wazuh-install.log
+    state: touch
+    mode: "0600"
+    access_time: preserve
+    modification_time: preserve
+
+- name: Download version-locked installation assistant
+  ansible.builtin.get_url:
+    url: https://packages.wazuh.com/4.14/wazuh-install.sh
+    dest: /root/secucorp-wazuh/wazuh-install.sh
+    checksum: sha256:4534ec91c5ec008ea3a3084f263509c747b1212a7e4d516a6b8d55d2cddf59fc
+    mode: "0700"
+    timeout: 60
+
+- name: Install the Wazuh single-node stack
+  ansible.builtin.command:
+    argv: [bash, /root/secucorp-wazuh/wazuh-install.sh, -a]
+    chdir: /root/secucorp-wazuh
+    creates: /etc/wazuh-dashboard/opensearch_dashboards.yml
+  no_log: true
+
+- name: Verify the installed central package versions
+  ansible.builtin.command:
+    argv: [dpkg-query, -W, '-f=${Version}\n', wazuh-manager, wazuh-indexer, wazuh-dashboard]
+    expand_argument_vars: false
+  register: pilot_wazuh_versions
+  changed_when: false
+  failed_when: pilot_wazuh_versions.stdout_lines != ["4.14.12-1", "4.14.12-1", "4.14.12-1"]
+
+- name: Check for the generated install archive
+  ansible.builtin.stat:
+    path: /root/secucorp-wazuh/wazuh-install-files.tar
+  register: pilot_install_archive
+
+- name: Extract the generated dashboard credential without printing it
+  ansible.builtin.command:
+    expand_argument_vars: false
+    argv:
+      - python3
+      - -c
+      - |
+        import re
+        import tarfile
+
+        with tarfile.open('/root/secucorp-wazuh/wazuh-install-files.tar') as archive:
+            with archive.extractfile('wazuh-install-files/wazuh-passwords.txt') as file:
+                password_list = file.read().decode()
+        pattern = r"""indexer_username:\s*['"]admin['"]\s+indexer_password:\s*['"]([^'"]+)['"]"""
+        print(re.search(pattern, password_list).group(1))
+  register: pilot_dashboard_password
+  changed_when: false
+  no_log: true
+  when: pilot_install_archive.stat.exists
+
+- name: Store dashboard credential in Parameter Store as SecureString
+  delegate_to: localhost
+  vars:
+    ansible_connection: local
+  become: false
+  ansible.builtin.command:
+    argv: [aws, ssm, put-parameter, --region, eu-west-3, --cli-input-json, "file:///dev/stdin", --no-cli-pager]
+    stdin: >-
+      {{ {"Name": "/secucorp/pilot/wazuh/dashboard-admin",
+          "Type": "SecureString",
+          "Value": pilot_dashboard_password.stdout,
+          "Overwrite": true} | to_json }}
+  no_log: true
+  when: pilot_install_archive.stat.exists
+
+- name: Remove installer-generated password archive and transcript
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop:
+    - /root/secucorp-wazuh/wazuh-install-files.tar
+    - /var/log/wazuh-install.log
+
+- name: Retain raw events briefly for the ingestion pilot
+  ansible.builtin.replace:
+    path: /var/ossec/etc/ossec.conf
+    regexp: "<logall_json>no</logall_json>"
+    replace: "<logall_json>yes</logall_json>"
+  register: pilot_wazuh_archive_config
+
+- name: Ensure manager is enabled and running
+  ansible.builtin.systemd_service:
+    name: wazuh-manager
+    enabled: true
+    state: "{{ restarted if pilot_wazuh_archive_config.changed else started }}"

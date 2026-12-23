@@ -1,6 +1,24 @@
 # Progress / session handoff
 
-Updated 2026-12-23. Phase 1 is deployed on `main`.
+Updated 2026-12-23. Phase 1 is deployed on `main`. Phase 2 pilot is underway.
+
+## Active handoff: phase 2 pilot
+
+The owner selected a staged Free Tier pilot. `siem` and `s1` are the only
+additional hosts in this stage. Read [the pilot runbook](phase-2-pilot.md)
+first. It has the plan digest, billing estimates, private inputs, commands,
+password location and verification criteria. The first install plan enables
+temporary HTTP/HTTPS NAT. **Restoring `lab_egress=false` is part of this stage.**
+The install apply created the pilot nodes and most resources, but AWS rejected
+EIP association while the old firewall instance was terminating. The EIP
+association now explicitly follows creation of the new firewall instance.
+Inspect `.local/pilot/install-apply.log` and the retry logs if resuming mid-run.
+
+Tofu format, validate, and two mocked network tests passed. Ansible syntax
+passed and the SDK authenticated after adding the pinned botocore CRT extra.
+No live package or agent verification had completed when this handoff was written.
+
+## Phase 1 background
 
 - Bootstrap and dedicated seed KMS key are live. Verified S3 versioning, KMS encryption, all four public access blocks and a nonpublic bucket policy.
 - Paris lab VPC and state backend are live. AWS rejected the planned `t3.medium` under this account’s Free Tier limits. The replacement plan finished deployment with a `t3.small`. Set the same variable on future plans to avoid an unintended resize.

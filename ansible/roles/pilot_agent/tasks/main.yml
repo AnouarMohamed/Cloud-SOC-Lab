@@ -1,0 +1,56 @@
+---
+- name: Install the pinned Ubuntu audit daemon
+  ansible.builtin.apt:
+    name: "auditd=1:3.1.2-2.1ubuntu0.1"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Start the audit service
+  ansible.builtin.systemd_service:
+    name: auditd
+    enabled: true
+    state: started
+
+- name: Download Wazuh agent from its release URL
+  ansible.builtin.get_url:
+    url: https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/wazuh-agent_4.14.12-1_amd64.deb
+    dest: /root/wazuh-agent_4.14.12-1_amd64.deb
+    checksum: sha256:10400dd31d93939bf2720bf4d93db5818d067b23dc6cbe90d936b414ab020f6b
+    mode: "0600"
+    timeout: 60
+
+- name: Install Wazuh agent
+  ansible.builtin.apt:
+    deb: /root/wazuh-agent_4.14.12-1_amd64.deb
+
+- name: Configure telemetry collection and enrollment
+  ansible.builtin.template:
+    src: ossec.conf.j2
+    dest: /var/ossec/etc/ossec.conf
+    owner: root
+    group: wazuh
+    mode: "0660"
+  register: pilot_agent_config
+
+- name: Install DMZ telemetry rules
+  ansible.builtin.template:
+    src: nftables.conf.j2
+    dest: /etc/nftables.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/nft -c -f %s
+  register: pilot_nft_config
+
+- name: Load DMZ telemetry rules
+  ansible.builtin.systemd_service:
+    name: nftables
+    enabled: true
+    state: "{{ restarted if pilot_nft_config.changed else started }}"
+
+- name: Enable Wazuh agent
+  ansible.builtin.systemd_service:
+    name: wazuh-agent
+    enabled: true
+    state: "{{ restarted if pilot_agent_config.changed else started }}"
