@@ -32,6 +32,14 @@ install plan. The install plan is `.local/pilot/install.tfplan`, SHA-256
 `43a9d5e394a5305a2cc2d942d013c441fe9c4d8ad8bcc9c330bf345dfd96d2b4`.
 It adds 32, changes 2, and replaces the firewall instance while retaining its
 ENI, subnet and private IP. No attack or exercise runs during installation.
+The first apply partially completed because AWS rejected association of the
+temporary Elastic IP while the previous firewall was stopping. A checked retry
+separated allocation from association and applied 2 additions and 1 deletion.
+Retry plan SHA-256 `3f3ba5e6bed82254e8646f730c3542f3b493ad122c9b0fcc4e28df7a3583e165`.
+The egress-off plan is `.local/pilot/isolate-network.tfplan`, SHA-256
+`796ce51ccc11f13456e53e45c7c2cc24ba962871969cfcaf6801df6d08d5975b`.
+It removes temporary internet access and replaces the firewall again, while
+keeping both pilot nodes. Recheck against live state before using it after a pause.
 
 ## Resume from the checkout
 
@@ -71,9 +79,10 @@ replacement. Do not assume the phase 1 instance ID still exists.
 ## Verification and stop
 
 Check Wazuh services and installed versions through SSM. Confirm `secucorp-s1`
-is an active agent with `/var/ossec/bin/agent_control -l`. Use one ordinary ICMP
-health probe from the firewall to `172.16.20.10` to verify the local kernel log
-and its matching event in the manager's `/var/ossec/logs/archives/archives.json`.
+is an active agent with `/var/ossec/bin/agent_control -l`. Run
+`rtk proxy ./scripts/check-telemetry-pilot` with `LAB_ACCOUNT_ID` set. It sends
+one ordinary ICMP health probe from the firewall to `172.16.20.10` and checks
+for a new event in the manager's `/var/ossec/logs/archives/archives.json`.
 This checks ingestion. The multi-host Ping Scan rule belongs to phase 3.
 Return raw archives to the agreed retention before general use.
 
@@ -81,5 +90,5 @@ Measure connectivity again with egress off. Use `make stop` with the reviewed
 `LAB_ACCOUNT_ID` after verification to save credits. Stop retains the EBS disks,
 endpoints and keys. Record power state and untested items in [progress](progress.md).
 
-The staged pilot excludes AD, domain join, Sysmon, Windows ships, other DMZ
-hosts and the DVWA reverse proxy. No acceptance claim for those components.
+The staged pilot excludes AD, domain join, Sysmon, Windows event forwarding,
+other DMZ hosts and the DVWA reverse proxy. Those checks remain pending.

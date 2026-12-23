@@ -10,9 +10,10 @@ first. It has the plan digest, billing estimates, private inputs, commands,
 password location and verification criteria. The first install plan enables
 temporary HTTP/HTTPS NAT. **Restoring `lab_egress=false` is part of this stage.**
 The install apply created the pilot nodes and most resources, but AWS rejected
-EIP association while the old firewall instance was terminating. The EIP
-association now explicitly follows creation of the new firewall instance.
-Inspect `.local/pilot/install-apply.log` and the retry logs if resuming mid-run.
+EIP association while the old firewall instance was terminating. The retry
+completed, and all three hosts registered with SSM. Ansible is provisioning
+the guests with temporary egress enabled. Read `.local/pilot/ansible.log` for
+task status. The checked egress-off plan exists. See the runbook for its digest.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.

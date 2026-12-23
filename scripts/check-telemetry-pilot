@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+region=${LAB_REGION:-eu-west-3}
+account=${LAB_ACCOUNT_ID:?Set LAB_ACCOUNT_ID to the reviewed lab account ID}
+aws_args=(--region "$region" --no-cli-pager)
+[[ $(aws sts get-caller-identity "${aws_args[@]}" --query Account --output text) == "$account" ]]
+
+find_host() {
+  aws ec2 describe-instances "${aws_args[@]}" \
+    --filters Name=tag:Project,Values=SecuCorpCloudSOC "Name=tag:Name,Values=$1" Name=instance-state-name,Values=running \
+    --output json | jq -er '[.Reservations[].Instances[].InstanceId] | select(length == 1) | .[0]'
+}
+
+run_ssm() {
+  local instance=$1
+  local command=$2
+  local parameters command_id
+  parameters=$(jq -nc --arg command "$command" '{commands:[$command],executionTimeout:["60"]}')
+  command_id=$(aws ssm send-command "${aws_args[@]}" --document-name AWS-RunShellScript \
+    --instance-ids "$instance" --parameters "$parameters" --query Command.CommandId --output text)
+  aws ssm wait command-executed "${aws_args[@]}" --command-id "$command_id" --instance-id "$instance" || true
+  aws ssm get-command-invocation "${aws_args[@]}" --command-id "$command_id" --instance-id "$instance" \
+    --output json | jq -er 'if .Status == "Success" then .StandardOutputContent else error(.Status + ": " + .StandardErrorContent) end'
+}
+
+siem=$(find_host siem)
+firewall=$(find_host fw-nips)
+run_ssm "$siem" 'set -e; systemctl is-active wazuh-manager wazuh-indexer wazuh-dashboard; /var/ossec/bin/agent_control -lc | grep -F secucorp-s1'
+
+counter=$(cat <<'REMOTE'
+python3 - <<'PY'
+import json
+from pathlib import Path
+path = Path("/var/ossec/logs/archives/archives.json")
+count = 0
+if path.exists():
+    with path.open() as events:
+        for line in events:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if (event.get("agent", {}).get("name") == "secucorp-s1"
+                    and "secucorp-icmp" in event.get("full_log", "")
+                    and "SRC=172.16.0.10" in event.get("full_log", "")):
+                count += 1
+print(count)
+PY
+REMOTE
+)
+before=$(run_ssm "$siem" "$counter")
+run_ssm "$firewall" 'ping -n -c 1 -W 3 172.16.20.10'
+for attempt in {1..5}; do
+  after=$(run_ssm "$siem" "$counter")
+  if (( after > before )); then
+    printf "Wazuh received %d new ICMP event(s) from the DMZ agent.\n" "$((after-before))"
+    exit 0
+  fi
+done
+echo "No new matching DMZ telemetry arrived." >&2
+exit 1

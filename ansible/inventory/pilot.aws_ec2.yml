@@ -9,6 +9,6 @@ hostnames: [instance-id]
 compose:
   ansible_aws_ssm_instance_id: instance_id
 keyed_groups:
-  - key: tags.SecuCorpAnsible
+  - key: ec2_tags.SecuCorpAnsible
     prefix: ""
     separator: ""
