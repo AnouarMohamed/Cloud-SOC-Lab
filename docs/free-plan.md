@@ -36,8 +36,11 @@ work, subject to instance eligibility and credits. This is the combined
 core session. Dedicated NIDS, SOC and forensics services are outside
 this roster and would exceed the remaining capacity together.
 Windows domain access, private HTTP and the two DMZ telemetry paths were
-verified in their rollout checks. Before recording, repeat the checks
-with the six hosts running together.
+verified in their rollout checks. Before recording, run `make check-core`.
+It checks the running core hosts and their private routes, waits for SSM
+and the Wazuh agents, and verifies domain DNS and trust from `u3`. It
+sends one HTTP request to `s1` and one ICMP echo request to each DMZ host,
+then checks Wazuh's manager archive for the new events.
 
 Start the six after a full stop, or explicitly stop `u1` and `u2` first
 if they are running. `make start-core` leaves unselected hosts alone.
@@ -51,6 +54,7 @@ export LAB_ACCOUNT_ID="$(jq -er .account_id .local/phase-2-web/lab.tfvars.json)"
 # Start the combined session. Pause any unused Linux clients first.
 make stop LAB_HOSTS=u1,u2
 make start-core
+make check-core
 
 # Wazuh and the private Nginx health endpoint, with u1 as a client.
 make start LAB_HOSTS=fw-nips,siem,s1,u1

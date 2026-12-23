@@ -1,0 +1,129 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+source "$(dirname "${BASH_SOURCE[0]}")/lib/lab-ssm.sh"
+
+hosts=(fw-nips siem srv-ad u3 s1 s2)
+host_names=$(IFS=,; printf '%s' "${hosts[*]}")
+instances=$(aws ec2 describe-instances "${aws_args[@]}" \
+  --filters Name=tag:Project,Values=SecuCorpCloudSOC "Name=tag:Name,Values=$host_names" Name=instance-state-name,Values=running \
+  --query 'Reservations[].Instances[].{name:Tags[?Key==`Name`]|[0].Value,id:InstanceId,vpc:VpcId,public:PublicIpAddress}' --output json)
+if ! jq -e --arg names "$host_names" '
+  ([.[].name] | sort) == ($names | split(",") | sort) and
+  ([.[].vpc] | unique | length) == 1 and all(.[]; .public == null)
+' <<< "$instances" >/dev/null; then
+  printf '%s\n' 'Expected all six core hosts running privately in the same VPC. Run make start-core first.' >&2
+  exit 1
+fi
+
+vpc=$(jq -er '.[0].vpc' <<< "$instances")
+aws ec2 describe-route-tables "${aws_args[@]}" --filters "Name=vpc-id,Values=$vpc" --output json |
+  jq -e '
+    [.RouteTables[] | select(any(.Associations[]; .SubnetId?)) |
+      .Routes[] | select(.DestinationCidrBlock == "0.0.0.0/0")] |
+    length == 1 and all(.[]; (.GatewayId // "") | startswith("igw-"))
+  ' >/dev/null || { printf '%s\n' 'Expected only the edge internet route.' >&2; exit 1; }
+
+ids=$(jq -er '[.[].id] | join(",")' <<< "$instances")
+online=0
+for attempt in {1..15}; do
+  online=$(aws ssm describe-instance-information "${aws_args[@]}" --filters "Key=InstanceIds,Values=$ids" \
+    --output json | jq -er '[.InstanceInformationList[] | select(.PingStatus == "Online")] | length')
+  [[ "$online" == 6 ]] && break
+  sleep 6
+done
+if [[ "$online" != 6 ]]; then
+  printf '%s\n' "Expected six core instances online in Systems Manager. Found $online." >&2
+  exit 1
+fi
+printf '%s\n' 'All six core instances are private and online in Systems Manager.'
+
+siem=$(jq -er '.[] | select(.name == "siem").id' <<< "$instances")
+workstation=$(jq -er '.[] | select(.name == "u3").id' <<< "$instances")
+run_ssm "$siem" 'set -e
+systemctl is-active wazuh-manager wazuh-indexer wazuh-dashboard
+for attempt in 1 2 3 4 5 6 7 8; do
+  agents=$(/var/ossec/bin/agent_control -lc)
+  if printf "%s\n" "$agents" | grep -Fq secucorp-s1 &&
+     printf "%s\n" "$agents" | grep -Fq secucorp-s2 &&
+     printf "%s\n" "$agents" | grep -Fq secucorp-u3 &&
+     printf "%s\n" "$agents" | grep -Fq secucorp-srv-ad; then
+    printf "%s\n" "$agents" | grep -E "secucorp-(s1|s2|u3|srv-ad),"
+    exit 0
+  fi
+  sleep 5
+done
+printf "%s\n" "Expected four active core Wazuh agents." >&2
+exit 1'
+
+started=$(date -u +%s)
+marker="secucorp-core-$started"
+probe=$(cat <<'POWERSHELL'
+$ErrorActionPreference = 'Stop'
+$computer = Get-CimInstance Win32_ComputerSystem
+if ($computer.Domain -ne 'secucorp.lab' -or -not (Test-ComputerSecureChannel)) {
+    throw 'The workstation domain secure channel failed.'
+}
+$records = Resolve-DnsName '_ldap._tcp.dc._msdcs.secucorp.lab' -Type SRV -Server '172.16.30.10'
+if ('srv-ad.secucorp.lab' -notin $records.NameTarget) { throw 'The domain controller SRV record is missing.' }
+'PC-USER domain DNS and secure channel passed.'
+$response = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri "http://172.16.20.10/healthz?check=$marker"
+if ($response.StatusCode -ne 200 -or $response.Content.Trim() -ne 'ok') { throw 'The private HTTP health check failed.' }
+'Private HTTP returned 200 from s1.'
+foreach ($address in @('172.16.20.10', '172.16.20.11')) {
+    ping.exe -n 1 -w 3000 $address
+    if ($LASTEXITCODE -ne 0) { throw "No ICMP echo reply from $address." }
+}
+POWERSHELL
+)
+windows_probe=$(printf '$marker = "%s"\n%s' "$marker" "$probe")
+run_ssm "$workstation" "$windows_probe" AWS-RunPowerShellScript
+
+check_archive=$(cat <<'REMOTE'
+python3 - "$started" "$marker" <<'PYTHON'
+import json
+import sys
+from datetime import datetime, timezone
+
+started = datetime.fromtimestamp(int(sys.argv[1]), timezone.utc)
+marker = sys.argv[2]
+destinations = {"secucorp-s1": "172.16.20.10", "secucorp-s2": "172.16.20.11"}
+seen = set()
+with open("/var/ossec/logs/archives/archives.json") as archive:
+    for line in archive:
+        if "172.16.10.13" not in line:
+            continue
+        try:
+            event = json.loads(line)
+            timestamp = datetime.fromisoformat(event["timestamp"])
+        except (KeyError, ValueError):
+            continue
+        if timestamp < started:
+            continue
+        agent = event.get("agent", {}).get("name")
+        log = event.get("full_log", "")
+        location = event.get("location")
+        if (agent in destinations and location == "/var/log/secucorp-telemetry.log"
+                and "secucorp-icmp " in log and "SRC=172.16.10.13 " in log
+                and f"DST={destinations[agent]} " in log):
+            seen.add(f"ICMP from u3 archived on {agent}")
+        if agent == "secucorp-s1" and location == "/var/log/nginx/access.log" and marker in log:
+            seen.add("HTTP from u3 archived on secucorp-s1")
+for evidence in sorted(seen):
+    print(evidence)
+if len(seen) == 3:
+    print("Core lab telemetry verified.")
+PYTHON
+REMOTE
+)
+for attempt in {1..6}; do
+  evidence=$(run_ssm "$siem" "started='$started'
+marker='$marker'
+$check_archive")
+  if [[ "$evidence" == *'Core lab telemetry verified.'* ]]; then
+    printf '%s\n' "$evidence"
+    exit 0
+  fi
+done
+printf '%s\n' "$evidence" 'Missing one or more expected Wazuh archive events.' >&2
+exit 1

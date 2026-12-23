@@ -53,14 +53,23 @@ The eight deployed hosts consume all 16 Standard On-Demand vCPUs when
 running together. The remaining four DMZ servers (`s3` through `s6`)
 would require another eight vCPUs. Provisioning them now requires a quota
 increase or agreeing which hosts to power down. The application behind
-Nginx remains absent. Indexer queries and scan correlation are still open.
+Nginx remains absent. Scan correlation (Phase 3) is still open.
 
 The owner is staying on the AWS Free plan with no cash budget.
 Use the [Free plan runbook](free-plan.md) to start and stop only the hosts
 needed for a session. `make start-core` selects the six hosts needed for
-a combined Windows, web and telemetry session at 12 vCPUs. The four
-hosts already running were left running
-at the owner's request. Defer expansion beyond the eight deployed hosts
+a combined Windows, web and telemetry session at 12 vCPUs.
+`u1` and `u2` were stopped so only the six-host core (`fw-nips`, `siem`,
+`srv-ad`, `u3`, `s1`, `s2`) is running. `make check-core` passed against the
+live six-host core: all six instances are private and online in SSM, all four
+core Wazuh agents are active, `u3` passed AD DNS and secure-channel checks,
+private HTTP returned `200` from `s1`, ICMP succeeded to `s1` and `s2`, and
+all three events were archived on `siem`. A read-only Wazuh indexer query over
+`https://127.0.0.1:9200` (using the local admin TLS cert) confirmed
+`wazuh-alerts-4.x-2026.12.23` is `green` with 3,021 indexed documents across
+the fleet (`secucorp-srv-ad`, `secucorp-u3`, `secucorp-s1`, `secucorp-s2`,
+`secucorp-u1`, `secucorp-u2`, and `ip-172-16-40-20`).
+Defer expansion beyond the eight deployed hosts
 while the current telemetry and Windows exercises fit on those hosts.
 The owner will record the final video using the Phase 7 checklist and
 voice-over.
