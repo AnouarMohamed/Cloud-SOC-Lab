@@ -12,8 +12,10 @@ temporary HTTP/HTTPS NAT. **Restoring `lab_egress=false` is part of this stage.*
 The install apply created the pilot nodes and most resources, but AWS rejected
 EIP association while the old firewall instance was terminating. The retry
 completed, and all three hosts registered with SSM. Ansible is provisioning
-the guests with temporary egress enabled. Read `.local/pilot/ansible.log` for
-task status. The checked egress-off plan exists. See the runbook for its digest.
+the guests with temporary egress enabled. The first SIEM install left only the
+indexer installed. The retry uses a separate systemd job to survive session
+interruption. Read `.local/pilot/ansible-retry.log` for status. The checked
+egress-off plan exists. See the runbook for its digest.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.

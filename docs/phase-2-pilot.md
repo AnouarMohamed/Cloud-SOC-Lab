@@ -70,6 +70,15 @@ that handle generated credentials use `no_log`. If the assistant fails, inspect
 service health and a sanitized log on the SIEM. Its transcript may contain a
 password. Never print or upload it. The role removes it after secure storage.
 
+The first install attempt left only the indexer installed. A process check
+confirmed the assistant had exited and the manager and dashboard were absent.
+The playbook now launches the assistant in `secucorp-wazuh-install.service`
+and polls the exit status over SSM. The first retry ran with
+`-e pilot_repair_partial_install=true` on the fresh, incomplete pilot host.
+That flag invokes the vendor's overwrite mode. Leave it off on any host with
+existing events or configuration. Inspect `.local/pilot/ansible-retry.log` and
+`systemctl show secucorp-wazuh-install.service` before rerunning.
+
 After provisioning, use `.local/pilot/lab.tfvars.json` without an egress override
 to save a second encrypted plan, verify the changes and apply it. A firewall
 replacement is expected. Verify the EIP and private default routes were removed.

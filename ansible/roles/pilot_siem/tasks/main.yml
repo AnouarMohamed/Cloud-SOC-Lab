@@ -22,12 +22,31 @@
     mode: "0700"
     timeout: 60
 
-- name: Install the Wazuh single-node stack
+- name: Check whether the dashboard has been configured
+  ansible.builtin.stat:
+    path: /etc/wazuh-dashboard/opensearch_dashboards.yml
+  register: pilot_dashboard_config
+
+- name: Start Wazuh installation independently of the SSM session
   ansible.builtin.command:
-    argv: [bash, /root/secucorp-wazuh/wazuh-install.sh, -a]
-    chdir: /root/secucorp-wazuh
-    creates: /etc/wazuh-dashboard/opensearch_dashboards.yml
+    argv: >-
+      {{ ['systemd-run', '--unit=secucorp-wazuh-install', '--remain-after-exit',
+          '--working-directory=/root/secucorp-wazuh', '--property=StandardOutput=null',
+          '--property=StandardError=null', '/bin/bash', '/root/secucorp-wazuh/wazuh-install.sh', '-a']
+         + (['--overwrite'] if pilot_repair_partial_install | default(false) | bool else []) }}
   no_log: true
+  when: not pilot_dashboard_config.stat.exists
+
+- name: Wait for the installer and check its exit status
+  ansible.builtin.command:
+    argv: [systemctl, show, secucorp-wazuh-install.service, --property=ExecMainStatus,SubState]
+  register: pilot_install_result
+  changed_when: false
+  until: "'SubState=exited' in pilot_install_result.stdout or 'SubState=failed' in pilot_install_result.stdout"
+  retries: 60
+  delay: 10
+  failed_when: "'SubState=failed' in pilot_install_result.stdout or (pilot_install_result.stdout is search('SubState=exited') and 'ExecMainStatus=0' not in pilot_install_result.stdout)"
+  when: not pilot_dashboard_config.stat.exists
 
 - name: Verify the installed central package versions
   ansible.builtin.command:
