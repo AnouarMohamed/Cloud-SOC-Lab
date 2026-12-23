@@ -3,7 +3,7 @@ plugin: amazon.aws.aws_ec2
 regions: [eu-west-3]
 filters:
   tag:Project: SecuCorpCloudSOC
-  tag:SecuCorpAnsible: [pilot_siem, pilot_agent, phase2_windows, phase2_linux]
+  tag:SecuCorpAnsible: [pilot_siem, pilot_agent, phase2_windows, phase2_linux, phase3_nids]
   instance-state-name: running
 hostnames: [instance-id]
 compose:

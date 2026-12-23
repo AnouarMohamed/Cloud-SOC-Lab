@@ -26,6 +26,16 @@
     <location>/var/log/nginx/error.log</location>
   </localfile>
 {% endif %}
+{% if pilot_agent_nids_telemetry | default(false) %}
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/suricata/eve.json</location>
+  </localfile>
+  <localfile>
+    <log_format>json</log_format>
+    <location>/opt/zeek/logs/current/conn.log</location>
+  </localfile>
+{% endif %}
   <localfile>
     <log_format>audit</log_format>
     <location>/var/log/audit/audit.log</location>

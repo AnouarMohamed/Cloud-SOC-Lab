@@ -1,0 +1,228 @@
+---
+- name: Configure Phase 3 NIDS (Suricata, Zeek, ET Open, Wazuh agent)
+  hosts: phase3_nids
+  become: true
+  gather_facts: false
+  vars:
+    nids_bundle_dir: "{{ lookup('ansible.builtin.env', 'SECUCORP_NIDS_STAGE_DIR', default=playbook_dir ~ '/../../.local/phase-3-nids') }}"
+    nids_debs_tar_sha256: f7882b54fe4156fe7399957da070f37d778d54cacf288eb628f202fc2b92c0f2
+    et_open_sha256: bb51497916055ea6d02ef758ec2d13723f5ff648f280aae1db64209b6cdd94dd
+    nids_stage_dir: /root/secucorp-nids-packages
+    nids_interface: enp39s0
+  tasks:
+    - name: Create protected staging directory on nids
+      ansible.builtin.file:
+        path: "{{ nids_stage_dir }}"
+        owner: root
+        group: root
+        mode: "0700"
+        state: directory
+
+    - name: Stage pinned Suricata and Zeek package bundle
+      ansible.builtin.copy:
+        src: "{{ nids_bundle_dir }}/nids-debs.tar.gz"
+        dest: "{{ nids_stage_dir }}/nids-debs.tar.gz"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Stage pinned ET Open ruleset
+      ansible.builtin.copy:
+        src: "{{ nids_bundle_dir }}/packages/emerging.rules.tar.gz"
+        dest: "{{ nids_stage_dir }}/emerging.rules.tar.gz"
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Verify staged bundle and ruleset SHA-256 digests
+      ansible.builtin.stat:
+        path: "{{ nids_stage_dir }}/{{ item.file }}"
+        checksum_algorithm: sha256
+      loop:
+        - { file: nids-debs.tar.gz, sha256: "{{ nids_debs_tar_sha256 }}" }
+        - { file: emerging.rules.tar.gz, sha256: "{{ et_open_sha256 }}" }
+      register: nids_stage_stats
+
+    - name: Assert staged digests match pinned SHA-256
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.sha256
+        quiet: true
+      loop: "{{ nids_stage_stats.results }}"
+      loop_control:
+        label: "{{ item.item.file }}"
+
+    - name: Extract and verify pinned deb checksums on nids
+      ansible.builtin.shell: |
+        set -eu
+        tar -xzf nids-debs.tar.gz
+        sed 's|\.local/phase-3-nids/packages/||' SHA256SUMS | sha256sum -c - >/dev/null
+      args:
+        chdir: "{{ nids_stage_dir }}"
+      changed_when: false
+
+    - name: Install Suricata and Zeek offline
+      ansible.builtin.shell: |
+        set -eu
+        DEBIAN_FRONTEND=noninteractive LC_ALL=C apt-get \
+          -o Dir::Etc::sourcelist=/dev/null \
+          -o Dir::Etc::sourceparts=- \
+          --no-install-recommends -y install ./*.deb
+      args:
+        chdir: "{{ nids_stage_dir }}"
+      register: nids_apt_install
+      changed_when: "'Setting up ' in nids_apt_install.stdout"
+
+    - name: Unpack ET Open rules into /etc/suricata/rules
+      ansible.builtin.shell: |
+        set -eu
+        mkdir -p /etc/suricata/rules
+        tar -xzf "{{ nids_stage_dir }}/emerging.rules.tar.gz" -C /etc/suricata
+      changed_when: true
+
+    - name: Write local SecuCorp Suricata rules
+      ansible.builtin.copy:
+        dest: /etc/suricata/rules/secucorp.rules
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          alert icmp any any -> 172.16.20.0/24 any (msg:"SecuCorp NIDS mirrored DMZ ICMP echo request"; itype:8; sid:9100001; rev:1;)
+          alert tcp any any -> 172.16.20.0/24 any (msg:"SecuCorp NIDS mirrored DMZ TCP SYN"; flags:S,12; sid:9100002; rev:1;)
+      notify: Restart suricata
+
+    - name: Configure Suricata for enp39s0 and SecuCorp HOME_NET
+      ansible.builtin.copy:
+        dest: /etc/suricata/secucorp-override.yaml
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          %YAML 1.1
+          ---
+          vars:
+            address-groups:
+              HOME_NET: "[172.16.0.0/16]"
+              EXTERNAL_NET: "!$HOME_NET"
+              HTTP_SERVERS: "$HOME_NET"
+              SMTP_SERVERS: "$HOME_NET"
+              SQL_SERVERS: "$HOME_NET"
+              DNS_SERVERS: "$HOME_NET"
+              TELNET_SERVERS: "$HOME_NET"
+              AIM_SERVERS: "$EXTERNAL_NET"
+              DC_SERVERS: "$HOME_NET"
+            port-groups:
+              HTTP_PORTS: "80"
+              SHELLCODE_PORTS: "!80"
+              ORACLE_PORTS: 1521
+              SSH_PORTS: 22
+              DNP3_PORTS: 20000
+              MODBUS_PORTS: 502
+              FILE_DATA_PORTS: "[$HTTP_PORTS,110,143]"
+              FTP_PORTS: 21
+              GENEVE_PORTS: 6081
+              VXLAN_PORTS: 4789
+              TEREDO_PORTS: 3544
+          af-packet:
+            - interface: {{ nids_interface }}
+              cluster-id: 99
+              cluster-type: cluster_flow
+              defrag: yes
+          default-rule-path: /etc/suricata/rules
+          rule-files:
+            - secucorp.rules
+            - emerging-scan.rules
+            - emerging-web_server.rules
+            - emerging-exploit.rules
+            - emerging-malware.rules
+            - emerging-shellcode.rules
+      notify: Restart suricata
+
+    - name: Ensure Suricata includes secucorp-override.yaml
+      ansible.builtin.lineinfile:
+        path: /etc/suricata/suricata.yaml
+        line: "include: /etc/suricata/secucorp-override.yaml"
+        state: present
+      notify: Restart suricata
+
+    - name: Point /etc/default/suricata IFACE to enp39s0
+      ansible.builtin.lineinfile:
+        path: /etc/default/suricata
+        regexp: '^IFACE='
+        line: "IFACE={{ nids_interface }}"
+      notify: Restart suricata
+
+    - name: Validate Suricata configuration
+      ansible.builtin.command: suricata -T -c /etc/suricata/suricata.yaml
+      changed_when: false
+
+    - name: Enable and start Suricata
+      ansible.builtin.systemd_service:
+        name: suricata
+        enabled: true
+        state: started
+
+    - name: Configure Zeek node interface and JSON logging
+      ansible.builtin.copy:
+        dest: /opt/zeek/etc/node.cfg
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [zeek]
+          type=standalone
+          host=localhost
+          interface={{ nids_interface }}
+
+    - name: Enable Zeek JSON logs and VXLAN parsing
+      ansible.builtin.blockinfile:
+        path: /opt/zeek/share/zeek/site/local.zeek
+        block: |
+          @load policy/tuning/json-logs.zeek
+          redef VXLAN::vxlan_ports += { 4789/udp };
+
+    - name: Install systemd service for Zeek
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/secucorp-zeek.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=SecuCorp Zeek NSM via zeekctl
+          After=network-online.target
+
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/opt/zeek/bin/zeekctl deploy
+          ExecStop=/opt/zeek/bin/zeekctl stop
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart zeek
+
+    - name: Enable and start Zeek service
+      ansible.builtin.systemd_service:
+        name: secucorp-zeek
+        daemon_reload: true
+        enabled: true
+        state: started
+
+    - name: Install and enroll Wazuh agent on nids
+      ansible.builtin.include_role:
+        name: pilot_agent
+      vars:
+        pilot_agent_name: secucorp-nids
+        pilot_agent_dmz_telemetry: false
+        pilot_agent_nids_telemetry: true
+
+  handlers:
+    - name: Restart suricata
+      ansible.builtin.systemd_service:
+        name: suricata
+        state: restarted
+
+    - name: Restart zeek
+      ansible.builtin.systemd_service:
+        name: secucorp-zeek
+        state: restarted
