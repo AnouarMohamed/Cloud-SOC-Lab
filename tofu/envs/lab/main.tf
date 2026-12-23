@@ -73,6 +73,27 @@ variable "enable_telemetry_pilot" {
   type    = bool
   default = false
 }
+variable "windows_ami_id" {
+  type        = string
+  default     = null
+  description = "Reviewed Windows Server 2022 AMI from the regional AWS public SSM parameter. Null omits both Windows hosts."
+  validation {
+    condition     = var.windows_ami_id == null || can(regex("^ami-[0-9a-f]{17}$", var.windows_ami_id))
+    error_message = "Supply a reviewed Windows Server 2022 AMI ID or leave it null."
+  }
+  validation {
+    condition     = var.windows_ami_id == null || var.enable_telemetry_pilot
+    error_message = "The Windows hosts require enable_telemetry_pilot."
+  }
+}
+variable "windows_instance_type" {
+  type    = string
+  default = "t3.medium"
+  validation {
+    condition     = contains(["t3.medium", "m7i-flex.large"], var.windows_instance_type)
+    error_message = "Choose the specified t3.medium or the Free plan eligible m7i-flex.large."
+  }
+}
 variable "budget_usd" {
   type    = number
   default = 50
@@ -110,6 +131,24 @@ data "aws_ami" "firewall" {
   }
 }
 
+data "aws_ami" "windows" {
+  count  = var.windows_ami_id == null ? 0 : 1
+  owners = ["amazon"]
+
+  filter {
+    name   = "image-id"
+    values = [var.windows_ami_id]
+  }
+  filter {
+    name   = "name"
+    values = ["Windows_Server-2022-English-Full-Base-*"]
+  }
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+}
+
 module "network" {
   source     = "../../modules/network"
   region     = var.region
@@ -136,15 +175,17 @@ module "schedule" {
 }
 
 module "telemetry" {
-  count             = var.enable_telemetry_pilot ? 1 : 0
-  source            = "../../modules/telemetry"
-  ami_id            = data.aws_ami.firewall.id
-  subnet_ids        = module.network.subnet_ids
-  vpc_id            = module.network.vpc_id
-  s3_prefix_list_id = module.network.s3_prefix_list_id
-  account_id        = var.account_id
-  region            = var.region
-  lab_egress        = var.lab_egress
+  count                 = var.enable_telemetry_pilot ? 1 : 0
+  source                = "../../modules/telemetry"
+  ami_id                = data.aws_ami.firewall.id
+  subnet_ids            = module.network.subnet_ids
+  vpc_id                = module.network.vpc_id
+  s3_prefix_list_id     = module.network.s3_prefix_list_id
+  account_id            = var.account_id
+  region                = var.region
+  lab_egress            = var.lab_egress
+  windows_ami_id        = one(data.aws_ami.windows[*].id)
+  windows_instance_type = var.windows_instance_type
 }
 
 resource "aws_budgets_budget" "lab" {

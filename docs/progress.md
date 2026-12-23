@@ -31,12 +31,17 @@ and `siem` (`m7i-flex.large`) were running in `eu-west-3` without public IPs.
 The follow-up telemetry check confirmed the Wazuh manager, indexer, dashboard
 and agent services were active. Stop the hosts with owner approval when idle.
 
-Next, review the rollout size and budget for the remaining Phase 2 hosts.
-The confirmed Paris Standard On-Demand quota is 16 vCPUs. Keeping the pilot
-firewall and SIEM sizes, the Phase 2 roster would need 24 vCPUs if all hosts
-run together. Windows and AD, additional Linux agents, and the web stack
-remain open. The ICMP check covered raw manager archives. Indexer queries,
-new TCP connection ingestion, and scan correlation are still unverified.
+The owner selected an initial Windows rollout using the existing Free plan.
+The approved plan deployed both hosts, and SSM and Ansible reached both.
+Both Windows agents sent real PowerShell 4104 and Sysmon event 1 records
+to the Wazuh manager archive with egress off.
+The [Windows rollout](phase-2-windows.md) records the saved plan, checks,
+cost, and canonical inputs. The confirmed Paris Standard On-Demand
+quota is 16 vCPUs. Keeping the pilot firewall and SIEM sizes, the full
+Phase 2 roster would need 24 vCPUs if all hosts run together. Windows and
+AD configuration, additional Linux agents, and the web stack remain open.
+The ICMP check covered raw manager archives. Indexer queries, new TCP
+connection ingestion, and scan correlation are still unverified.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.

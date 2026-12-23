@@ -1,0 +1,118 @@
+---
+- name: Configure Wazuh and PowerShell logging on the private Windows hosts
+  hosts: phase2_windows
+  gather_facts: false
+  vars:
+    wazuh_windows_msi: wazuh-agent-4.14.12-1.msi
+    wazuh_windows_path: 'C:\Windows\Temp\{{ wazuh_windows_msi }}'
+    wazuh_windows_sha256: 771889b0e84b40cef96a4c68aa449ab383423f4950c876a74991fa5399da80ef
+    wazuh_windows_source: "{{ lookup('ansible.builtin.env', 'SECUCORP_WAZUH_WINDOWS_MSI', default=undef()) }}"
+    sysmon_windows_dir: 'C:\Program Files\SecuCorp\Sysmon'
+    sysmon_windows_source: "{{ lookup('ansible.builtin.env', 'SECUCORP_SYSMON_DIR', default=undef()) }}"
+  tasks:
+    - name: Install verified Wazuh MSI without internet egress
+      tags: [wazuh_packages]
+      block:
+        - name: Transfer the pinned Wazuh MSI
+          ansible.windows.win_copy:
+            src: "{{ wazuh_windows_source }}"
+            dest: "{{ wazuh_windows_path }}"
+
+        - name: Install and configure the Wazuh agent
+          ansible.windows.win_package:
+            path: "{{ wazuh_windows_path }}"
+            arguments: 'WAZUH_MANAGER="172.16.40.20" WAZUH_AGENT_NAME="secucorp-{{ ec2_tags.Name }}"'
+            checksum_algorithm: sha256
+            checksum: "{{ wazuh_windows_sha256 }}"
+            verify_signature: true
+            state: present
+      always:
+        - name: Remove the staged MSI from the host
+          ansible.windows.win_file:
+            path: "{{ wazuh_windows_path }}"
+            state: absent
+
+    - name: Create the Sysmon installation directory
+      ansible.windows.win_file:
+        path: "{{ sysmon_windows_dir }}"
+        state: directory
+
+    - name: Stage the pinned Sysmon executable and configuration
+      ansible.windows.win_copy:
+        src: "{{ sysmon_windows_source }}/{{ item }}"
+        dest: '{{ sysmon_windows_dir }}\{{ item }}'
+      loop:
+        - Sysmon64.exe
+        - sysmonconfig-export.xml
+
+    - name: Install Sysmon or update its configuration
+      ansible.windows.win_powershell:
+        parameters:
+          Directory: "{{ sysmon_windows_dir }}"
+        script: |
+          param([string] $Directory)
+          $ErrorActionPreference = 'Stop'
+          $Ansible.Changed = $false
+          $binary = Join-Path $Directory 'Sysmon64.exe'
+          $config = Join-Path $Directory 'sysmonconfig-export.xml'
+          $appliedConfig = Join-Path $Directory 'applied-config.sha256'
+          $configHash = (Get-FileHash -Algorithm SHA256 $config).Hash
+          if ((Get-FileHash -Algorithm SHA256 $binary).Hash -ne 'b77c0b98fc1badcc362d2a11df45f55361d54dc1b73b38e77d29a9bf1dea9b5a' -or
+              $configHash -ne '055febc600e6d7448cdf3812307275912927a62b1f94d0d933b64b294bc87162' -or
+              (Get-AuthenticodeSignature $binary).Status -ne 'Valid') {
+            throw 'Sysmon package verification failed.'
+          }
+          $option = '-c'
+          if (-not (Get-Service -Name Sysmon64 -ErrorAction SilentlyContinue)) {
+            $option = '-i'
+          } elseif ((Test-Path $appliedConfig) -and (Get-Content $appliedConfig) -eq $configHash) {
+            return
+          }
+          $process = Start-Process -FilePath $binary -ArgumentList "-accepteula $option `"$config`"" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Sysmon returned $($process.ExitCode)." }
+          Set-Content -LiteralPath $appliedConfig -Value $configHash -Encoding Ascii
+          $Ansible.Changed = $true
+
+    - name: Enable PowerShell script block logging
+      ansible.windows.win_regedit:
+        path: 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
+        name: EnableScriptBlockLogging
+        data: 1
+        type: dword
+
+    - name: Add the PowerShell and Sysmon Operational channels to Wazuh
+      ansible.windows.win_powershell:
+        script: |
+          $ErrorActionPreference = 'Stop'
+          $Ansible.Changed = $false
+          $path = 'C:\Program Files (x86)\ossec-agent\ossec.conf'
+          $config = New-Object System.Xml.XmlDocument
+          $config.PreserveWhitespace = $true
+          $config.Load($path)
+          foreach ($channel in @('Microsoft-Windows-PowerShell/Operational', 'Microsoft-Windows-Sysmon/Operational')) {
+            $selector = "/ossec_config/localfile[location='$channel' and log_format='eventchannel']"
+            if ($config.SelectSingleNode($selector)) { continue }
+            $source = $config.CreateElement('localfile')
+            $location = $config.CreateElement('location')
+            $location.InnerText = $channel
+            $format = $config.CreateElement('log_format')
+            $format.InnerText = 'eventchannel'
+            [void] $source.AppendChild($location)
+            [void] $source.AppendChild($format)
+            [void] $config.DocumentElement.AppendChild($source)
+            $Ansible.Changed = $true
+          }
+          if ($Ansible.Changed) { $config.Save($path) }
+      notify: Restart Windows Wazuh agent
+
+    - name: Keep the Wazuh service running
+      ansible.windows.win_service:
+        name: WazuhSvc
+        start_mode: auto
+        state: started
+
+  handlers:
+    - name: Restart Windows Wazuh agent
+      ansible.windows.win_service:
+        name: WazuhSvc
+        state: restarted

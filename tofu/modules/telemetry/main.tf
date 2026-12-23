@@ -5,11 +5,40 @@ variable "account_id" { type = string }
 variable "region" { type = string }
 variable "lab_egress" { type = bool }
 variable "s3_prefix_list_id" { type = string }
+variable "windows_ami_id" { type = string }
+variable "windows_instance_type" { type = string }
 
 locals {
-  hosts = {
-    siem = { subnet = "security", ip = "172.16.40.20", type = "m7i-flex.large", gib = 50, role = "pilot_siem" }
-    s1   = { subnet = "dmz", ip = "172.16.20.10", type = "t3.small", gib = 12, role = "pilot_agent" }
+  windows_hosts = var.windows_ami_id == null ? {} : {
+    srv-ad = { subnet = "servers", ip = "172.16.30.10" }
+    u3     = { subnet = "users", ip = "172.16.10.13" }
+  }
+  hosts = merge({
+    siem = { subnet = "security", ip = "172.16.40.20", type = "m7i-flex.large", gib = 50, role = "pilot_siem", ami = var.ami_id }
+    s1   = { subnet = "dmz", ip = "172.16.20.10", type = "t3.small", gib = 12, role = "pilot_agent", ami = var.ami_id }
+    }, {
+    for name, network in local.windows_hosts : name => merge(network, {
+      type = var.windows_instance_type
+      gib  = 40
+      role = "phase2_windows"
+      ami  = var.windows_ami_id
+    })
+  })
+
+  ad_ports = {
+    dns_tcp      = { protocol = "tcp", from = 53, to = 53 }
+    dns_udp      = { protocol = "udp", from = 53, to = 53 }
+    kerberos_tcp = { protocol = "tcp", from = 88, to = 88 }
+    kerberos_udp = { protocol = "udp", from = 88, to = 88 }
+    ntp          = { protocol = "udp", from = 123, to = 123 }
+    rpc          = { protocol = "tcp", from = 135, to = 135 }
+    ldap_tcp     = { protocol = "tcp", from = 389, to = 389 }
+    ldap_udp     = { protocol = "udp", from = 389, to = 389 }
+    smb          = { protocol = "tcp", from = 445, to = 445 }
+    kpasswd_tcp  = { protocol = "tcp", from = 464, to = 464 }
+    kpasswd_udp  = { protocol = "udp", from = 464, to = 464 }
+    catalog      = { protocol = "tcp", from = 3268, to = 3268 }
+    rpc_dynamic  = { protocol = "tcp", from = 49152, to = 65535 }
   }
 }
 
@@ -27,6 +56,27 @@ resource "aws_vpc_security_group_ingress_rule" "telemetry" {
   ip_protocol       = "tcp"
   from_port         = tonumber(each.key)
   to_port           = tonumber(each.key)
+}
+
+resource "aws_vpc_security_group_ingress_rule" "windows_telemetry" {
+  for_each = {
+    for pair in setproduct(keys(local.windows_hosts), [1514, 1515]) :
+    "${pair[0]}/${pair[1]}" => { host = pair[0], port = pair[1] }
+  }
+  security_group_id = aws_security_group.host["siem"].id
+  cidr_ipv4         = "${local.windows_hosts[each.value.host].ip}/32"
+  ip_protocol       = "tcp"
+  from_port         = each.value.port
+  to_port           = each.value.port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "domain_client" {
+  for_each          = var.windows_ami_id == null ? {} : local.ad_ports
+  security_group_id = aws_security_group.host["srv-ad"].id
+  cidr_ipv4         = "${local.windows_hosts.u3.ip}/32"
+  ip_protocol       = each.value.protocol
+  from_port         = each.value.from
+  to_port           = each.value.to
 }
 
 resource "aws_vpc_security_group_ingress_rule" "dmz_icmp" {
@@ -102,7 +152,7 @@ resource "aws_iam_instance_profile" "ssm" {
 
 resource "aws_instance" "host" {
   for_each                    = local.hosts
-  ami                         = var.ami_id
+  ami                         = each.value.ami
   instance_type               = each.value.type
   subnet_id                   = var.subnet_ids[each.value.subnet]
   private_ip                  = each.value.ip
