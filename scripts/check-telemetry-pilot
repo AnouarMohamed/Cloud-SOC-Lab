@@ -26,7 +26,14 @@ run_ssm() {
 
 siem=$(find_host siem)
 firewall=$(find_host fw-nips)
-run_ssm "$siem" 'set -e; systemctl is-active wazuh-manager wazuh-indexer wazuh-dashboard; /var/ossec/bin/agent_control -lc | grep -F secucorp-s1'
+run_ssm "$siem" 'set -e
+systemctl is-active wazuh-manager wazuh-indexer wazuh-dashboard
+for attempt in 1 2 3 4 5 6 7 8; do
+  if /var/ossec/bin/agent_control -lc | grep -F secucorp-s1; then exit 0; fi
+  sleep 5
+done
+echo "secucorp-s1 has not reconnected to the manager" >&2
+exit 1'
 
 counter=$(cat <<'REMOTE'
 python3 - <<'PY'

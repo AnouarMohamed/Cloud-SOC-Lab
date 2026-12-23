@@ -11,9 +11,8 @@
     </enrollment>
   </client>
   <localfile>
-    <log_format>journald</log_format>
-    <location>journald</location>
-    <filter field="_TRANSPORT">^kernel$</filter>
+    <log_format>syslog</log_format>
+    <location>/var/log/secucorp-telemetry.log</location>
   </localfile>
   <localfile>
     <log_format>audit</log_format>

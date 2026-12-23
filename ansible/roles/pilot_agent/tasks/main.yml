@@ -5,6 +5,7 @@
     state: present
     update_cache: true
     cache_valid_time: 3600
+  tags: [pilot_packages]
 
 - name: Start the audit service
   ansible.builtin.systemd_service:
@@ -19,10 +20,40 @@
     checksum: sha256:10400dd31d93939bf2720bf4d93db5818d067b23dc6cbe90d936b414ab020f6b
     mode: "0600"
     timeout: 60
+  tags: [pilot_packages]
 
 - name: Install Wazuh agent
   ansible.builtin.apt:
     deb: /root/wazuh-agent_4.14.12-1_amd64.deb
+  tags: [pilot_packages]
+
+- name: Create the dedicated telemetry log
+  ansible.builtin.file:
+    path: /var/log/secucorp-telemetry.log
+    state: touch
+    owner: syslog
+    group: adm
+    mode: "0640"
+    access_time: preserve
+    modification_time: preserve
+
+- name: Route only the lab firewall log messages into the telemetry file
+  ansible.builtin.copy:
+    dest: /etc/rsyslog.d/30-secucorp-telemetry.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      if ($msg contains 'secucorp-icmp ' or $msg contains 'secucorp-new-tcp ') then {
+        action(type="omfile" file="/var/log/secucorp-telemetry.log" template="RSYSLOG_TraditionalFileFormat")
+      }
+  register: pilot_syslog_config
+
+- name: Enable host telemetry routing
+  ansible.builtin.systemd_service:
+    name: rsyslog
+    enabled: true
+    state: "{{ 'restarted' if pilot_syslog_config.changed else 'started' }}"
 
 - name: Configure telemetry collection and enrollment
   ansible.builtin.template:
