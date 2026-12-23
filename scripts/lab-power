@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+action=${1:?Expected start or stop}
+case "$action" in
+  start) filters=(Name=instance-state-name,Values=stopped Name=tag:AutoStart,Values=true) ;;
+  stop) filters=(Name=instance-state-name,Values=running,pending) ;;
+  *) exit 2 ;;
+esac
+
+region=${LAB_REGION:-eu-west-3}
+account=${LAB_ACCOUNT_ID:?Set LAB_ACCOUNT_ID to the reviewed lab account ID}
+aws_args=(--region "$region" --no-cli-pager)
+actual=$(aws sts get-caller-identity "${aws_args[@]}" --query Account --output text)
+if [[ "$actual" != "$account" ]]; then
+  printf "%s\n" "AWS account does not match LAB_ACCOUNT_ID." >&2
+  exit 1
+fi
+
+ids=$(aws ec2 describe-instances "${aws_args[@]}" \
+  --filters Name=tag:Project,Values=SecuCorpCloudSOC "${filters[@]}" \
+  --query "Reservations[].Instances[].InstanceId" --output json)
+if [[ $(jq length <<<"$ids") == 0 ]]; then
+  printf "%s\n" "No matching lab instances."
+  exit 0
+fi
+mapfile -t instance_ids < <(jq -r ".[]" <<<"$ids")
+aws ec2 "$action-instances" "${aws_args[@]}" --instance-ids "${instance_ids[@]}"

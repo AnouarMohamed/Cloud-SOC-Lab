@@ -1,6 +1,26 @@
 # Progress / session handoff
 
-Updated: 2026-12-23. Current phase: **0 — documentation prepared for review**.
+Updated: 2026-12-23. Current phase: **1 — encrypted bootstrap plan awaiting approval**.
+
+Phase 1 is on `phase-1-foundation`. The default AWS profile authenticated.
+Paris Standard On-Demand quota is 16 vCPUs. Installed the two signed tools in
+the checkout and created the rotation-enabled bootstrap seed KMS key. Saved
+`.local/bootstrap.tfplan` (6 adds, 0 changes, 0 destroys), SHA-256
+`2ee582b5539fb919d2e6956233bae6da71f1dcf79af27e5803e327f0527603da`.
+The plan adds the S3 state store and one KMS key for about $1/month plus usage,
+or $2/month including the seed. No EC2 instances are running in this lab.
+
+After the explicit `approve` reply, check the digest and apply the exact saved
+plan. The lab root can then initialize its backend and produce a second plan for
+separate approval. See [phase 1](phase-1.md) for verified inputs and live checks.
+
+Phase 1 code covers private networking, the Ubuntu middlebox, SSM endpoints,
+account budget, nightly stop and manual power controls. The GitHub workflow
+checks OpenTofu formatting, validation and mocked network plans without AWS
+credentials. OIDC and the rest of the scanners and Ansible checks remain to be
+wired. Live SSM, guest firewall/NAT, budget delivery and schedule are untested.
+
+## Phase 0 handoff
 
 ## Done
 
