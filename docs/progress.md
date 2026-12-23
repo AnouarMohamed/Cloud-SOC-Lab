@@ -20,7 +20,15 @@ Phase 2 core telemetry is live and verified. Phase 3 detection work has started:
   `tofu test` (`5 passed, 0 failed`).
 - Saved encrypted plan `.local/phase-3-nids/nids.tfplan` (SHA-256
   `c075559c311d93d70232ac82723a63196bdc21caf1ecc93c11ab059d8fbc5af9`:
-  15 to add, 2 to change, 0 to destroy) is awaiting owner `approve` before apply.
+  15 to add, 2 to change, 0 to destroy) was approved and applied on 2026-12-23.
+- `nids` (`i-060f32faad84c3b6e`, `m7i-flex.large`, `172.16.40.10`, no public IP,
+  IMDSv2 required) is running and `Online` in SSM.
+- Four Traffic Mirroring sessions (`VNI` `10001`–`10004` for `s1`, `s2`, `srv-ad`,
+  `u3`) are active, and `tcpdump -ni any udp port 4789` on `nids` (`enp39s0`)
+  captured live VXLAN mirrored frames from `s1` (`vni 10001`) and `srv-ad`
+  (`vni 10003`) with 0 packets dropped.
+- Remaining Phase 3 work: install Suricata, Zeek, ET Open rules, and Wazuh
+  agent on `nids`, plus the NFQUEUE IPS alert-only/block toggle on `fw-nips`.
 
 ## Active handoff: phase 2 pilot
 
