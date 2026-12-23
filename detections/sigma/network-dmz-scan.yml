@@ -1,0 +1,27 @@
+title: SecuCorp Cross-Host DMZ ICMP and TCP Scan
+id: 6d9b4a10-2e1a-4b4e-8f11-100110000001
+status: experimental
+description: Detects ICMP or TCP probes from a single source IP across distinct DMZ destination hosts within 60 seconds (Wazuh rules 100110, 100111).
+references:
+  - https://attack.mitre.org/techniques/T1046/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.discovery
+  - attack.t1046
+logsource:
+  product: linux
+  service: secucorp-nftables
+detection:
+  selection_icmp:
+    action: secucorp-icmp
+  selection_tcp:
+    action: secucorp-new-tcp
+  condition: (selection_icmp or selection_tcp) | count(dstip) by srcip >= 2
+falsepositives:
+  - Authorized multi-host health checks such as make check-core from u3
+level: high
+custom:
+  wazuh_rule_ids: [100100, 100101, 100110, 100111]
+  indexer_query: 'rule.id:(100110 OR 100111) AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'Wazuh alert 100110/100111 with data.srcip, data.dstip, and distinct DMZ targets.'

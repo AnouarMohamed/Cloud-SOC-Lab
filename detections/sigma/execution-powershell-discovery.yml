@@ -1,0 +1,43 @@
+title: SecuCorp Encoded PowerShell and Discovery Commands
+id: 6d9b4a10-2e1a-4b4e-8f11-100400000001
+status: experimental
+description: Detects obfuscated/encoded PowerShell script blocks (Event 4104) and host/domain discovery tools via Sysmon Event 1 (Wazuh rules 100400, 100401).
+references:
+  - https://attack.mitre.org/techniques/T1059/001/
+  - https://attack.mitre.org/techniques/T1082/
+  - https://attack.mitre.org/techniques/T1087/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.execution
+  - attack.t1059.001
+  - attack.discovery
+  - attack.t1082
+  - attack.t1087
+logsource:
+  product: windows
+detection:
+  selection_ps:
+    EventID: 4104
+    ScriptBlockText|contains:
+      - FromBase64String
+      - -EncodedCommand
+      - Invoke-Expression
+  selection_disc:
+    EventID: 1
+    Image|endswith:
+      - \whoami.exe
+      - \net.exe
+      - \net1.exe
+      - \nltest.exe
+      - \ipconfig.exe
+      - \systeminfo.exe
+      - \quser.exe
+  condition: selection_ps or selection_disc
+falsepositives:
+  - Administrative inventory scripts
+level: high
+custom:
+  wazuh_rule_ids: [100400, 100401]
+  indexer_query: 'rule.id:(100400 OR 100401) AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'PowerShell 4104 ScriptBlockText or Sysmon Event 1 Image/CommandLine.'

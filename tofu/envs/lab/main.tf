@@ -95,6 +95,32 @@ variable "enable_s1_http" {
     error_message = "Private s1 HTTP requires enable_telemetry_pilot."
   }
 }
+variable "enable_phase3_nids" {
+  type        = bool
+  default     = false
+  description = "Deploy the Phase 3 NIDS sensor host (Suricata/Zeek)."
+  validation {
+    condition     = !var.enable_phase3_nids || var.enable_telemetry_pilot
+    error_message = "Phase 3 NIDS requires enable_telemetry_pilot."
+  }
+}
+variable "nids_instance_type" {
+  type    = string
+  default = "m7i-flex.large"
+  validation {
+    condition     = contains(["t3.large", "m7i-flex.large"], var.nids_instance_type)
+    error_message = "Choose t3.large or the Free plan eligible m7i-flex.large."
+  }
+}
+variable "enable_traffic_mirroring" {
+  type        = bool
+  default     = false
+  description = "Attach AWS VPC Traffic Mirroring sessions to the NIDS sensor."
+  validation {
+    condition     = !var.enable_traffic_mirroring || var.enable_phase3_nids
+    error_message = "Traffic Mirroring requires enable_phase3_nids."
+  }
+}
 variable "windows_ami_id" {
   type        = string
   default     = null
@@ -210,6 +236,15 @@ module "telemetry" {
   windows_instance_type  = var.windows_instance_type
   additional_linux_hosts = var.additional_linux_hosts
   enable_s1_http         = var.enable_s1_http
+  enable_phase3_nids     = var.enable_phase3_nids
+  nids_instance_type     = var.nids_instance_type
+}
+
+module "mirroring" {
+  count          = var.enable_traffic_mirroring ? 1 : 0
+  source         = "../../modules/mirroring"
+  target_eni_id  = module.telemetry[0].nids_eni_id
+  source_eni_ids = module.telemetry[0].mirror_source_eni_ids
 }
 
 resource "aws_budgets_budget" "lab" {

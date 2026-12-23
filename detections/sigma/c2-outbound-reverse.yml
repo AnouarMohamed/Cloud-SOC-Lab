@@ -1,0 +1,28 @@
+title: SecuCorp Outbound C2 Reverse Connection to Fake-Internet Subnet
+id: 6d9b4a10-2e1a-4b4e-8f11-100800000001
+status: experimental
+description: Detects outbound network connections from endpoints to the fake-internet C2 host 172.16.66.10 via Sysmon Event 3 (Wazuh rule 100800).
+references:
+  - https://attack.mitre.org/techniques/T1071/001/
+  - https://attack.mitre.org/techniques/T1041/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.command_and_control
+  - attack.t1071.001
+  - attack.exfiltration
+  - attack.t1041
+logsource:
+  product: windows
+  category: network_connection
+detection:
+  selection:
+    DestinationIp: 172.16.66.10
+  condition: selection
+falsepositives:
+  - None outside controlled C2 exercises
+level: high
+custom:
+  wazuh_rule_ids: [100800]
+  indexer_query: 'rule.id:100800 AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'Sysmon Event 3 with DestinationIp 172.16.66.10.'

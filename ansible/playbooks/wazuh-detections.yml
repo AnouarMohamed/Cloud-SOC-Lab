@@ -1,0 +1,28 @@
+---
+- name: Deploy SecuCorp custom Wazuh decoders and detection rules
+  hosts: tag_Name_siem
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Install custom SecuCorp Wazuh decoders
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../detections/wazuh/decoders/secucorp_decoders.xml"
+        dest: /var/ossec/etc/decoders/secucorp_decoders.xml
+        owner: wazuh
+        group: wazuh
+        mode: "0660"
+      notify: Validate and restart wazuh-manager
+
+    - name: Install custom SecuCorp Wazuh rules
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../detections/wazuh/rules/secucorp_rules.xml"
+        dest: /var/ossec/etc/rules/secucorp_rules.xml
+        owner: wazuh
+        group: wazuh
+        mode: "0660"
+      notify: Validate and restart wazuh-manager
+
+  handlers:
+    - name: Validate and restart wazuh-manager
+      ansible.builtin.shell: /var/ossec/bin/wazuh-analysisd -t && systemctl restart wazuh-manager
+      changed_when: true

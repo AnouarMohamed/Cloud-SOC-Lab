@@ -1,0 +1,33 @@
+title: SecuCorp Web Exploitation, SQLi, and Webshell Invocation
+id: 6d9b4a10-2e1a-4b4e-8f11-100600000001
+status: experimental
+description: Detects SQLi/command-injection patterns and webshell invocations in Nginx access logs (Wazuh rules 100600, 100601).
+references:
+  - https://attack.mitre.org/techniques/T1190/
+  - https://attack.mitre.org/techniques/T1505/003/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.initial_access
+  - attack.t1190
+  - attack.persistence
+  - attack.t1505.003
+logsource:
+  category: webserver
+detection:
+  selection_sqli:
+    cs-uri-query|contains:
+      - union select
+      - information_schema
+      - sleep(
+      - ../../
+  selection_webshell:
+    cs-uri|re: '\.(php|phtml|phar)\?(cmd|exec|c)='
+  condition: selection_sqli or selection_webshell
+falsepositives:
+  - Authorized vulnerability scanning
+level: critical
+custom:
+  wazuh_rule_ids: [100600, 100601]
+  indexer_query: 'rule.id:(100600 OR 100601) AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'Nginx access log entry on s1 with matching URI/query.'

@@ -1,0 +1,16 @@
+<!-- SecuCorp custom Wazuh decoders -->
+<decoder name="secucorp-nftables">
+  <program_name>^secucorp-nftables$</program_name>
+</decoder>
+
+<decoder name="secucorp-nftables-fields">
+  <parent>secucorp-nftables</parent>
+  <regex type="pcre2">^\s*(secucorp-\S+)\s+.*SRC=(\S+)\s+DST=(\S+)\s+.*PROTO=(\S+)</regex>
+  <order>action,srcip,dstip,protocol</order>
+</decoder>
+
+<decoder name="secucorp-nftables-ports">
+  <parent>secucorp-nftables</parent>
+  <regex type="pcre2">SPT=(\d+)\s+DPT=(\d+)</regex>
+  <order>srcport,dstport</order>
+</decoder>

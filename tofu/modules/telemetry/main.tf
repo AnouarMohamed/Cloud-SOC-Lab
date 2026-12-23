@@ -15,6 +15,14 @@ variable "enable_s1_http" {
   type    = bool
   default = false
 }
+variable "enable_phase3_nids" {
+  type    = bool
+  default = false
+}
+variable "nids_instance_type" {
+  type    = string
+  default = "m7i-flex.large"
+}
 
 locals {
   linux_networks = {
@@ -38,6 +46,9 @@ locals {
     srv-ad = { subnet = "servers", ip = "172.16.30.10" }
     u3     = { subnet = "users", ip = "172.16.10.13" }
   }
+  nids_hosts = var.enable_phase3_nids ? {
+    nids = { subnet = "security", ip = "172.16.40.10", type = var.nids_instance_type, gib = 30, role = "phase3_nids", ami = var.ami_id }
+  } : {}
   hosts = merge({
     siem = { subnet = "security", ip = "172.16.40.20", type = "m7i-flex.large", gib = 50, role = "pilot_siem", ami = var.ami_id }
     s1   = { subnet = "dmz", ip = "172.16.20.10", type = "t3.small", gib = 12, role = "pilot_agent", ami = var.ami_id }
@@ -48,7 +59,13 @@ locals {
       role = "phase2_windows"
       ami  = var.windows_ami_id
     })
-  }, local.linux_hosts)
+  }, local.linux_hosts, local.nids_hosts)
+
+  mirror_source_names = toset(concat(
+    ["s1"],
+    [for name, host in local.linux_hosts : name if host.subnet == "dmz"],
+    keys(local.windows_hosts)
+  ))
 
   ad_ports = {
     dns_tcp      = { protocol = "tcp", from = 53, to = 53 }
@@ -289,3 +306,25 @@ resource "aws_s3_bucket_policy" "transfer" {
 
 output "instance_ids" { value = [for host in aws_instance.host : host.id] }
 output "transfer_bucket" { value = aws_s3_bucket.transfer.id }
+output "nids_eni_id" { value = try(aws_instance.host["nids"].primary_network_interface_id, null) }
+output "mirror_source_eni_ids" {
+  value = { for name in local.mirror_source_names : name => aws_instance.host[name].primary_network_interface_id }
+}
+
+resource "aws_vpc_security_group_ingress_rule" "nids_vxlan" {
+  count             = var.enable_phase3_nids ? 1 : 0
+  security_group_id = aws_security_group.host["nids"].id
+  cidr_ipv4         = "172.16.0.0/16"
+  ip_protocol       = "udp"
+  from_port         = 4789
+  to_port           = 4789
+}
+
+resource "aws_vpc_security_group_ingress_rule" "nids_telemetry" {
+  for_each          = var.enable_phase3_nids ? toset(["1514", "1515"]) : toset([])
+  security_group_id = aws_security_group.host["siem"].id
+  cidr_ipv4         = "${local.nids_hosts.nids.ip}/32"
+  ip_protocol       = "tcp"
+  from_port         = tonumber(each.key)
+  to_port           = tonumber(each.key)
+}

@@ -1,0 +1,197 @@
+<!-- SecuCorp custom Wazuh rules (IDs 100100+) -->
+<group name="secucorp,">
+
+  <!-- 100100-100199: Network telemetry & scan correlation (T1046) -->
+  <rule id="100100" level="3">
+    <decoded_as>secucorp-nftables</decoded_as>
+    <action>secucorp-icmp</action>
+    <description>SecuCorp nftables ICMP echo telemetry from $(srcip) to $(dstip).</description>
+    <group>secucorp_network,secucorp_icmp,</group>
+  </rule>
+
+  <rule id="100101" level="3">
+    <decoded_as>secucorp-nftables</decoded_as>
+    <action>secucorp-new-tcp</action>
+    <description>SecuCorp nftables new TCP connection from $(srcip) to $(dstip):$(dstport).</description>
+    <group>secucorp_network,secucorp_tcp,</group>
+  </rule>
+
+  <rule id="100110" level="10" frequency="2" timeframe="60">
+    <if_matched_sid>100100</if_matched_sid>
+    <same_srcip />
+    <different_dstip />
+    <global_frequency />
+    <description>SecuCorp cross-host DMZ ICMP scan detected from $(srcip) across distinct targets.</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>secucorp_network,secucorp_scan,recon,</group>
+  </rule>
+
+  <rule id="100111" level="10" frequency="5" timeframe="60">
+    <if_matched_sid>100101</if_matched_sid>
+    <same_srcip />
+    <different_dstip />
+    <global_frequency />
+    <description>SecuCorp cross-host TCP port scan detected from $(srcip) across distinct targets.</description>
+    <mitre>
+      <id>T1046</id>
+    </mitre>
+    <group>secucorp_network,secucorp_scan,recon,</group>
+  </rule>
+
+  <!-- 100200-100299: Brute force & success after failure bursts (T1110, T1078) -->
+  <rule id="100200" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>5716</if_matched_sid>
+    <same_srcip />
+    <description>SecuCorp SSH authentication brute force from $(srcip).</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>secucorp_auth,authentication_failures,</group>
+  </rule>
+
+  <rule id="100201" level="12" timeframe="300">
+    <if_sid>5715</if_sid>
+    <if_matched_sid>100200</if_matched_sid>
+    <same_srcip />
+    <description>SecuCorp SSH login succeeded after brute-force failures from $(srcip).</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>secucorp_auth,authentication_success,</group>
+  </rule>
+
+  <rule id="100210" level="10" frequency="6" timeframe="120">
+    <if_matched_sid>60122</if_matched_sid>
+    <same_srcip />
+    <description>SecuCorp Windows/AD logon failure burst (Event 4625) from $(srcip).</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>secucorp_auth,authentication_failures,</group>
+  </rule>
+
+  <rule id="100211" level="12" timeframe="300">
+    <if_sid>60106</if_sid>
+    <if_matched_sid>100210</if_matched_sid>
+    <same_srcip />
+    <description>SecuCorp Windows/AD logon succeeded after failure burst from $(srcip).</description>
+    <mitre>
+      <id>T1110</id>
+      <id>T1078</id>
+    </mitre>
+    <group>secucorp_auth,authentication_success,</group>
+  </rule>
+
+  <!-- 100300-100399: Accounts & privileged membership (T1136, T1098) -->
+  <rule id="100300" level="8">
+    <if_sid>60109</if_sid>
+    <description>SecuCorp Windows/AD user account created.</description>
+    <mitre>
+      <id>T1136.001</id>
+      <id>T1136.002</id>
+    </mitre>
+    <group>secucorp_iam,account_changed,</group>
+  </rule>
+
+  <rule id="100301" level="10">
+    <if_sid>60154</if_sid>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)(Administrators|Domain Admins|Enterprise Admins|Schema Admins)</field>
+    <description>SecuCorp member added to privileged Windows/AD group.</description>
+    <mitre>
+      <id>T1098</id>
+    </mitre>
+    <group>secucorp_iam,account_changed,</group>
+  </rule>
+
+  <!-- 100400-100499: Encoded PowerShell & discovery (T1059.001, T1082, T1087) -->
+  <rule id="100400" level="10">
+    <if_sid>91802</if_sid>
+    <field name="win.eventdata.scriptBlockText" type="pcre2">(?i)(FromBase64String|-EncodedCommand|-enc\s+[A-Za-z0-9+/=]{16,}|Invoke-Expression|\biex\b)</field>
+    <description>SecuCorp obfuscated or encoded PowerShell script block (Event 4104).</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+    <group>secucorp_execution,powershell,</group>
+  </rule>
+
+  <rule id="100401" level="7">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|net|net1|nltest|ipconfig|systeminfo|quser)\.exe$</field>
+    <description>SecuCorp host or domain discovery command executed via Sysmon Event 1.</description>
+    <mitre>
+      <id>T1082</id>
+      <id>T1087</id>
+    </mitre>
+    <group>secucorp_discovery,</group>
+  </rule>
+
+  <!-- 100500-100599: Services & scheduled tasks (T1543.003, T1053.005) -->
+  <rule id="100500" level="9">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^7045$|^4697$</field>
+    <description>SecuCorp new Windows service installed.</description>
+    <mitre>
+      <id>T1543.003</id>
+    </mitre>
+    <group>secucorp_persistence,</group>
+  </rule>
+
+  <rule id="100501" level="9">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^4698$</field>
+    <description>SecuCorp Windows scheduled task created.</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+    <group>secucorp_persistence,</group>
+  </rule>
+
+  <!-- 100600-100699: Web attacks - SQLi, upload, webshell (T1190, T1505.003) -->
+  <rule id="100600" level="10">
+    <if_sid>31101</if_sid>
+    <match type="pcre2">(?i)(union\s+select|information_schema|sleep\(\d+\)|or\s+1=1|\.\./\.\./|cmd=|/bin/sh)</match>
+    <description>SecuCorp web exploitation or SQLi/command-injection pattern in HTTP access log.</description>
+    <mitre>
+      <id>T1190</id>
+    </mitre>
+    <group>secucorp_web,attack,</group>
+  </rule>
+
+  <rule id="100601" level="12">
+    <if_sid>31101</if_sid>
+    <url type="pcre2">(?i)\.(php|phtml|phar)\?(cmd|exec|c)=</url>
+    <description>SecuCorp potential webshell invocation in HTTP access log.</description>
+    <mitre>
+      <id>T1505.003</id>
+    </mitre>
+    <group>secucorp_web,webshell,</group>
+  </rule>
+
+  <!-- 100700-100799: Log clearing (T1070.001, T1070.002) -->
+  <rule id="100700" level="12">
+    <if_sid>60103</if_sid>
+    <field name="win.system.eventID">^1102$|^104$</field>
+    <description>SecuCorp Windows Security or System event log cleared.</description>
+    <mitre>
+      <id>T1070.001</id>
+    </mitre>
+    <group>secucorp_evasion,</group>
+  </rule>
+
+  <!-- 100800-100899: Outbound volume & reverse connection (T1041, T1059) -->
+  <rule id="100800" level="10">
+    <if_sid>61605</if_sid>
+    <field name="win.eventdata.destinationIp" type="pcre2">^172\.16\.66\.10$</field>
+    <description>SecuCorp outbound network connection to fake-internet C2 subnet (Sysmon Event 3).</description>
+    <mitre>
+      <id>T1071.001</id>
+      <id>T1041</id>
+    </mitre>
+    <group>secucorp_c2,reverse_connection,</group>
+  </rule>
+
+</group>

@@ -1,0 +1,29 @@
+title: SecuCorp SSH and Windows/AD Brute Force and Success After Failures
+id: 6d9b4a10-2e1a-4b4e-8f11-100200000001
+status: experimental
+description: Detects SSH or Windows/AD authentication failure bursts and subsequent successful logins from the same source IP (Wazuh rules 100200, 100201, 100210, 100211).
+references:
+  - https://attack.mitre.org/techniques/T1110/
+  - https://attack.mitre.org/techniques/T1078/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.credential_access
+  - attack.t1110
+  - attack.initial_access
+  - attack.t1078
+logsource:
+  category: authentication
+detection:
+  selection_ssh_fail:
+    rule.id: 5716
+  selection_ad_fail:
+    win.system.eventID: 4625
+  condition: (selection_ssh_fail or selection_ad_fail) | count() by srcip >= 6
+falsepositives:
+  - Misconfigured service accounts or automated scripts
+level: high
+custom:
+  wazuh_rule_ids: [100200, 100201, 100210, 100211]
+  indexer_query: 'rule.id:(100200 OR 100201 OR 100210 OR 100211) AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'Burst of failed auth events followed by optional 100201/100211 success alert.'

@@ -1,0 +1,29 @@
+title: SecuCorp Suspicious Service and Scheduled Task Persistence
+id: 6d9b4a10-2e1a-4b4e-8f11-100500000001
+status: experimental
+description: Detects new Windows service installations (7045/4697) and scheduled task creation (4698) (Wazuh rules 100500, 100501).
+references:
+  - https://attack.mitre.org/techniques/T1543/003/
+  - https://attack.mitre.org/techniques/T1053/005/
+author: SecuCorp SOC Lab
+date: 2026/12/23
+tags:
+  - attack.persistence
+  - attack.t1543.003
+  - attack.t1053.005
+logsource:
+  product: windows
+detection:
+  selection:
+    EventID:
+      - 7045
+      - 4697
+      - 4698
+  condition: selection
+falsepositives:
+  - Legitimate software or agent installations
+level: high
+custom:
+  wazuh_rule_ids: [100500, 100501]
+  indexer_query: 'rule.id:(100500 OR 100501) AND @timestamp:[now-15m TO now]'
+  expected_evidence: 'Windows System/Security event 7045, 4697, or 4698.'

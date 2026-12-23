@@ -4,6 +4,24 @@ Updated 2026-12-23. Phase 1 is deployed on `main`. Phase 2 now has eight
 instances, including the Windows domain, three additional Linux hosts,
 and the private Nginx health endpoint. The rest of Phase 2 remains open.
 
+## Active handoff: phase 3 detections and NIDS plan
+
+Phase 2 core telemetry is live and verified. Phase 3 detection work has started:
+- Custom Wazuh decoders (`secucorp-nftables`) and rules (`100100`–`100800`) are
+  committed in `detections/wazuh/` and deployed to `siem` via
+  `ansible/playbooks/wazuh-detections.yml`, with matching Sigma files in
+  `detections/sigma/` (ATT&CK v19).
+- Cross-host DMZ ICMP scan correlation (`100110`, `<same_srcip />`,
+  `<different_dstip />`, `<global_frequency />`) was proven negative on
+  repeated pings to one host (`wazuh-logtest`) and verified live in the Wazuh
+  Indexer (`wazuh-alerts-4.x-2026.12.23`) when `u3` pinged both `s1` and `s2`.
+- Phase 3 OpenTofu support (`tofu/modules/mirroring/main.tf`, `nids` at
+  `172.16.40.10`, `tests/nids.tofutest.hcl`) passed `tofu validate` and
+  `tofu test` (`5 passed, 0 failed`).
+- Saved encrypted plan `.local/phase-3-nids/nids.tfplan` (SHA-256
+  `c075559c311d93d70232ac82723a63196bdc21caf1ecc93c11ab059d8fbc5af9`:
+  15 to add, 2 to change, 0 to destroy) is awaiting owner `approve` before apply.
+
 ## Active handoff: phase 2 pilot
 
 The owner selected a staged Free Tier pilot. `siem` and `s1` are the only
