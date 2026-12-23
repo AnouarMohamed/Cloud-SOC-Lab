@@ -3,8 +3,8 @@ set -euo pipefail
 
 action=${1:?Expected start or stop}
 case "$action" in
-  start) filters=(Name=instance-state-name,Values=stopped Name=tag:AutoStart,Values=true) ;;
-  stop) filters=(Name=instance-state-name,Values=running,pending) ;;
+  start) action_states='["stopped"]' ;;
+  stop) action_states='["running","pending"]' ;;
   *) exit 2 ;;
 esac
 
@@ -17,9 +17,36 @@ if [[ "$actual" != "$account" ]]; then
   exit 1
 fi
 
-ids=$(aws ec2 describe-instances "${aws_args[@]}" \
-  --filters Name=tag:Project,Values=SecuCorpCloudSOC "${filters[@]}" \
-  --query "Reservations[].Instances[].InstanceId" --output json)
+filters=(Name=tag:Project,Values=SecuCorpCloudSOC Name=instance-state-name,Values=pending,running,stopping,stopped)
+if [[ "$action" == start ]]; then
+  plan=$(aws freetier get-account-plan-state --region us-east-1 --no-cli-pager \
+    --query '[accountPlanType,accountPlanStatus]' --output json)
+  if ! jq -e '. == ["FREE","ACTIVE"]' <<< "$plan" >/dev/null; then
+    printf '%s\n' "Starting lab hosts requires an active AWS Free account plan." >&2
+    exit 1
+  fi
+  filters+=(Name=tag:AutoStart,Values=true)
+fi
+
+requested_hosts='[]'
+if [[ -n "${LAB_HOSTS:-}" ]]; then
+  if [[ ! "$LAB_HOSTS" =~ ^[a-z0-9][a-z0-9-]*(,[a-z0-9][a-z0-9-]*)*$ ]]; then
+    printf '%s\n' "Set LAB_HOSTS to comma-separated instance names, such as fw-nips,siem,s1." >&2
+    exit 2
+  fi
+  requested_hosts=$(jq -nc --arg hosts "$LAB_HOSTS" '$hosts | split(",") | unique')
+  filters+=("Name=tag:Name,Values=$LAB_HOSTS")
+fi
+
+instances=$(aws ec2 describe-instances "${aws_args[@]}" --filters "${filters[@]}" \
+  --query 'Reservations[].Instances[].{id:InstanceId,name:Tags[?Key==`Name`]|[0].Value,state:State.Name}' --output json)
+ids=$(jq -er --argjson requested "$requested_hosts" --argjson states "$action_states" '
+  if ($requested | length) > 0 and ([.[].name] | sort) != $requested then
+    error("Each requested host must match exactly one eligible lab instance.")
+  else
+    map(select(.state as $state | $states | index($state)) | .id)
+  end
+' <<< "$instances")
 if [[ $(jq length <<<"$ids") == 0 ]]; then
   printf "%s\n" "No matching lab instances."
   exit 0

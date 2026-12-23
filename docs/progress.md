@@ -55,6 +55,12 @@ would require another eight vCPUs. Provisioning them now requires a quota
 increase or agreeing which hosts to power down. The application behind
 Nginx remains absent. Indexer queries and scan correlation are still open.
 
+The owner is staying on the AWS Free plan with no cash budget.
+Use the [Free plan runbook](free-plan.md) to start and stop only the hosts
+needed for a session. The current four running hosts were left running
+at the owner's request. Defer expansion beyond the eight deployed hosts
+while the current telemetry and Windows exercises fit on those hosts.
+
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.
 All central and agent packages were installed at 4.14.12. This is the two-node
