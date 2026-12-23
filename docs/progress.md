@@ -1,7 +1,8 @@
 # Progress / session handoff
 
-Updated 2026-12-23. Phase 1 is deployed on `main`. The Phase 2 pilot
-passed its end-to-end ICMP check. The rest of Phase 2 remains open.
+Updated 2026-12-23. Phase 1 is deployed on `main`. Phase 2 now has eight
+instances, including the Windows domain, three additional Linux hosts,
+and the private Nginx health endpoint. The rest of Phase 2 remains open.
 
 ## Active handoff: phase 2 pilot
 
@@ -40,12 +41,19 @@ The `secucorp.lab` domain, two synthetic users and their groups are live.
 A synthetic user's successful credential validation reached Wazuh as
 domain controller Security events 4624 and 4776.
 The [Windows rollout](phase-2-windows.md) records the saved plan, checks,
-cost, and canonical inputs. The confirmed Paris Standard On-Demand
-quota is 16 vCPUs. Keeping the pilot firewall and SIEM sizes, the full
-Phase 2 roster would need 24 vCPUs if all hosts run together. Additional
-Linux hosts and agents and the web stack remain open.
-The ICMP check covered raw manager archives. Indexer queries, new TCP
-connection ingestion, and scan correlation are still unverified.
+and cost. Use the latest canonical inputs documented in the
+[Linux and web rollout](phase-2-linux.md). The approved plans added
+`u1`, `u2`, and `s2` and allowed private HTTP to the Nginx health
+endpoint on `s1`. The Linux agents and Nginx installed with internet
+egress off. Wazuh archived audit events from all three new Linux hosts
+and ICMP and new TCP records from `s2`. A private HTTP 200 response from
+`s1` produced a matching Nginx access event in the Wazuh manager archive.
+
+The eight deployed hosts consume all 16 Standard On-Demand vCPUs when
+running together. The remaining four DMZ servers (`s3` through `s6`)
+would require another eight vCPUs. Provisioning them now requires a quota
+increase or agreeing which hosts to power down. The application behind
+Nginx remains absent. Indexer queries and scan correlation are still open.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.
@@ -59,7 +67,7 @@ pilot; the rest of phase 2 remains open.
 - Verified the private instance, SSM session, nftables, blocked external HTTPS, encryption, IMDSv2, 30 appliance routes and three endpoints. Budget and night schedule exist. See [phase 1](phase-1.md) for the plan checksum and command results.
 - The full fleet needs more than the current 16-vCPU Standard On-Demand quota. Check eligible instance families and remaining credits before the next deployment.
 - About $37.15/month with the firewall running continuously, or $19.92/month stopped, before credits, metered usage and tax. The nightly schedule is enabled for 22:00 Africa/Casablanca.
-- After phase 1 review, begin phase 2 with Wazuh and the victim systems. Live traffic between subnets, temporary egress, actual scheduled invocation, budget delivery, OIDC and remaining scanner checks are pending.
+- Live inter-subnet traffic, temporary egress, and the scheduled stop have been observed. Budget delivery, OIDC and remaining scanner checks are pending.
 - Before applying or destroying infrastructure, save the encrypted plan, summarize changes and cost, and wait for the owner to reply `approve`. Use the exact saved plan. Keep the incident response human approval barrier.
 
 For the workstation and planning handoff, see [phase 0](phase-0.md) and the [architecture](architecture.md).

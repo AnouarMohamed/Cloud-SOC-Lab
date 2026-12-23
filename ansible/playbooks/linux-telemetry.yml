@@ -1,0 +1,25 @@
+---
+- name: Enroll the additional private Linux hosts
+  hosts: phase2_linux
+  become: true
+  gather_facts: false
+  vars:
+    offline_deb_source: "{{ lookup('ansible.builtin.env', 'SECUCORP_LINUX_DEB_DIR', default=undef()) }}"
+    offline_deb_stage: /root/secucorp-linux-packages
+    offline_debs:
+      auditd_3.1.2-2.1ubuntu0.1_amd64.deb: abed10451c271b7b4bae73c603ec2739a806cabd04d5499e2bbe98f46ed92c05
+      libauparse0t64_3.1.2-2.1ubuntu0.1_amd64.deb: 05f4279ab26a289a7d12bfc8edba25d031b97d623dcbf34509b52272a23bd2ae
+      wazuh-agent_4.14.12-1_amd64.deb: 10400dd31d93939bf2720bf4d93db5818d067b23dc6cbe90d936b414ab020f6b
+  pre_tasks:
+    - name: Wait for cloud-init before installing packages
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Install trusted packages offline
+      ansible.builtin.import_tasks: tasks/install-pinned-debs.yml
+
+  roles:
+    - role: pilot_agent
+      pilot_agent_name: "secucorp-{{ ec2_tags.Name }}"
+      pilot_agent_dmz_telemetry: "{{ 'phase2_linux_dmz' in group_names }}"
+      pilot_agent_install_packages: false

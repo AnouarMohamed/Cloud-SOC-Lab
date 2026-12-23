@@ -1,0 +1,45 @@
+---
+- name: Create the private package directory
+  ansible.builtin.file:
+    path: "{{ offline_deb_stage }}"
+    owner: root
+    group: root
+    mode: "0700"
+    state: directory
+
+- name: Stage pinned packages through SSM
+  ansible.builtin.copy:
+    src: "{{ offline_deb_source }}/{{ item }}"
+    dest: "{{ offline_deb_stage }}/{{ item }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop: "{{ offline_debs | list }}"
+
+- name: Check the staged package digests
+  ansible.builtin.stat:
+    path: "{{ offline_deb_stage }}/{{ item }}"
+    checksum_algorithm: sha256
+  loop: "{{ offline_debs | list }}"
+  register: offline_deb_stats
+
+- name: Require the pinned package digests before installation
+  ansible.builtin.assert:
+    that: item.stat.checksum == offline_debs[item.item]
+    quiet: true
+  loop: "{{ offline_deb_stats.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+
+- name: Install the staged packages without network access
+  ansible.builtin.command:
+    argv: >-
+      {{ ['apt-get', '-o', 'Dir::Etc::sourcelist=/dev/null',
+          '-o', 'Dir::Etc::sourceparts=-', '--no-install-recommends', '-y', 'install']
+         + (offline_debs | list | map('regex_replace', '^', './') | list) }}
+    chdir: "{{ offline_deb_stage }}"
+  environment:
+    DEBIAN_FRONTEND: noninteractive
+    LC_ALL: C
+  register: offline_deb_install
+  changed_when: "'Setting up ' in offline_deb_install.stdout"

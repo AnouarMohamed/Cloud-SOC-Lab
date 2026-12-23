@@ -73,6 +73,28 @@ variable "enable_telemetry_pilot" {
   type    = bool
   default = false
 }
+variable "additional_linux_hosts" {
+  type        = set(string)
+  default     = []
+  description = "Additional Phase 2 Linux hosts to include in the lab rollout."
+  validation {
+    condition     = alltrue([for host in var.additional_linux_hosts : contains(["u1", "u2", "s2", "s3", "s4", "s5", "s6"], host)])
+    error_message = "Additional Linux hosts must be selected from u1, u2, and s2 through s6."
+  }
+  validation {
+    condition     = length(var.additional_linux_hosts) == 0 || var.enable_telemetry_pilot
+    error_message = "Additional Linux hosts require enable_telemetry_pilot."
+  }
+}
+variable "enable_s1_http" {
+  type        = bool
+  default     = false
+  description = "Allow private IPv4 HTTP traffic to the s1 web host."
+  validation {
+    condition     = !var.enable_s1_http || var.enable_telemetry_pilot
+    error_message = "Private s1 HTTP requires enable_telemetry_pilot."
+  }
+}
 variable "windows_ami_id" {
   type        = string
   default     = null
@@ -175,17 +197,19 @@ module "schedule" {
 }
 
 module "telemetry" {
-  count                 = var.enable_telemetry_pilot ? 1 : 0
-  source                = "../../modules/telemetry"
-  ami_id                = data.aws_ami.firewall.id
-  subnet_ids            = module.network.subnet_ids
-  vpc_id                = module.network.vpc_id
-  s3_prefix_list_id     = module.network.s3_prefix_list_id
-  account_id            = var.account_id
-  region                = var.region
-  lab_egress            = var.lab_egress
-  windows_ami_id        = one(data.aws_ami.windows[*].id)
-  windows_instance_type = var.windows_instance_type
+  count                  = var.enable_telemetry_pilot ? 1 : 0
+  source                 = "../../modules/telemetry"
+  ami_id                 = data.aws_ami.firewall.id
+  subnet_ids             = module.network.subnet_ids
+  vpc_id                 = module.network.vpc_id
+  s3_prefix_list_id      = module.network.s3_prefix_list_id
+  account_id             = var.account_id
+  region                 = var.region
+  lab_egress             = var.lab_egress
+  windows_ami_id         = one(data.aws_ami.windows[*].id)
+  windows_instance_type  = var.windows_instance_type
+  additional_linux_hosts = var.additional_linux_hosts
+  enable_s1_http         = var.enable_s1_http
 }
 
 resource "aws_budgets_budget" "lab" {

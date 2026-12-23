@@ -7,13 +7,25 @@
     </server>
     <enrollment>
       <enabled>yes</enabled>
-      <agent_name>secucorp-s1</agent_name>
+      <agent_name>{{ pilot_agent_name }}</agent_name>
     </enrollment>
   </client>
+{% if pilot_agent_dmz_telemetry %}
   <localfile>
     <log_format>syslog</log_format>
     <location>/var/log/secucorp-telemetry.log</location>
   </localfile>
+{% endif %}
+{% if pilot_agent_web_site.stat.exists %}
+  <localfile>
+    <log_format>apache</log_format>
+    <location>/var/log/nginx/access.log</location>
+  </localfile>
+  <localfile>
+    <log_format>syslog</log_format>
+    <location>/var/log/nginx/error.log</location>
+  </localfile>
+{% endif %}
   <localfile>
     <log_format>audit</log_format>
     <location>/var/log/audit/audit.log</location>

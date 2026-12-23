@@ -34,9 +34,8 @@ exact plan only after the owner replies `approve` to its review. If the
 plan becomes stale, regenerate it and get approval for the new plan.
 
 The owner approved this plan and it applied successfully on 2026-12-23.
-The follow-up plan with the same inputs returned no changes. Use
-`.local/phase-2-windows/lab.tfvars.json` as the current egress-off input.
-The older pilot inputs omit the Windows hosts.
+The follow-up plan with the same inputs returned no changes at that stage.
+For current egress-off inputs, see the [Linux and web rollout](phase-2-linux.md).
 
 ## Verification after apply
 

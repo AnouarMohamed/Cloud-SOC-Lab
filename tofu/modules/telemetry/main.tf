@@ -7,8 +7,33 @@ variable "lab_egress" { type = bool }
 variable "s3_prefix_list_id" { type = string }
 variable "windows_ami_id" { type = string }
 variable "windows_instance_type" { type = string }
+variable "additional_linux_hosts" {
+  type    = set(string)
+  default = []
+}
+variable "enable_s1_http" {
+  type    = bool
+  default = false
+}
 
 locals {
+  linux_networks = {
+    u1 = { subnet = "users", ip = "172.16.10.11" }
+    u2 = { subnet = "users", ip = "172.16.10.12" }
+    s2 = { subnet = "dmz", ip = "172.16.20.11" }
+    s3 = { subnet = "dmz", ip = "172.16.20.12" }
+    s4 = { subnet = "dmz", ip = "172.16.20.13" }
+    s5 = { subnet = "dmz", ip = "172.16.20.14" }
+    s6 = { subnet = "dmz", ip = "172.16.20.15" }
+  }
+  linux_hosts = {
+    for name in var.additional_linux_hosts : name => merge(local.linux_networks[name], {
+      type = "t3.micro"
+      gib  = 12
+      role = "phase2_linux"
+      ami  = var.ami_id
+    })
+  }
   windows_hosts = var.windows_ami_id == null ? {} : {
     srv-ad = { subnet = "servers", ip = "172.16.30.10" }
     u3     = { subnet = "users", ip = "172.16.10.13" }
@@ -23,7 +48,7 @@ locals {
       role = "phase2_windows"
       ami  = var.windows_ami_id
     })
-  })
+  }, local.linux_hosts)
 
   ad_ports = {
     dns_tcp      = { protocol = "tcp", from = 53, to = 53 }
@@ -70,6 +95,25 @@ resource "aws_vpc_security_group_ingress_rule" "windows_telemetry" {
   to_port           = each.value.port
 }
 
+resource "aws_vpc_security_group_ingress_rule" "linux_telemetry" {
+  for_each = {
+    for pair in setproduct(keys(local.linux_hosts), [1514, 1515]) :
+    "${pair[0]}/${pair[1]}" => { host = pair[0], port = pair[1] }
+  }
+  security_group_id = aws_security_group.host["siem"].id
+  cidr_ipv4         = "${local.linux_hosts[each.value.host].ip}/32"
+  ip_protocol       = "tcp"
+  from_port         = each.value.port
+  to_port           = each.value.port
+}
+
+resource "aws_vpc_security_group_ingress_rule" "linux_dmz" {
+  for_each          = { for name, host in local.linux_hosts : name => host if host.subnet == "dmz" }
+  security_group_id = aws_security_group.host[each.key].id
+  cidr_ipv4         = "172.16.0.0/16"
+  ip_protocol       = "-1"
+}
+
 resource "aws_vpc_security_group_ingress_rule" "domain_client" {
   for_each          = var.windows_ami_id == null ? {} : local.ad_ports
   security_group_id = aws_security_group.host["srv-ad"].id
@@ -85,6 +129,15 @@ resource "aws_vpc_security_group_ingress_rule" "dmz_icmp" {
   ip_protocol       = "icmp"
   from_port         = 8
   to_port           = -1
+}
+
+resource "aws_vpc_security_group_ingress_rule" "s1_http" {
+  count             = var.enable_s1_http ? 1 : 0
+  security_group_id = aws_security_group.host["s1"].id
+  cidr_ipv4         = "172.16.0.0/16"
+  ip_protocol       = "tcp"
+  from_port         = 80
+  to_port           = 80
 }
 
 resource "aws_vpc_security_group_egress_rule" "lab" {

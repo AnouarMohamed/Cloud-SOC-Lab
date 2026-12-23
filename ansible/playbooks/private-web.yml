@@ -1,0 +1,103 @@
+---
+- name: Serve and monitor the private web health endpoint
+  hosts: pilot_agent
+  become: true
+  gather_facts: false
+  vars:
+    offline_deb_source: "{{ lookup('ansible.builtin.env', 'SECUCORP_NGINX_DEB_DIR', default=undef()) }}"
+    offline_deb_stage: /root/secucorp-nginx-packages
+    offline_debs:
+      nginx_1.24.0-2ubuntu7.23_amd64.deb: 55446abb0bdac0866b0d0d8df09cdee2ebcd575e89b985531329bf19b89615d3
+      nginx-common_1.24.0-2ubuntu7.23_all.deb: f42c5732fd61d6e61b4b6ff6c9b5b63809a500a5cf9664f33f038f28c17cb268
+  tasks:
+    - name: Install trusted nginx packages offline
+      ansible.builtin.import_tasks: tasks/install-pinned-debs.yml
+
+    - name: Create the web document directory
+      ansible.builtin.file:
+        path: /var/www/secucorp
+        owner: root
+        group: root
+        mode: "0755"
+        state: directory
+
+    - name: Create the health response
+      ansible.builtin.copy:
+        dest: /var/www/secucorp/healthz
+        owner: root
+        group: root
+        mode: "0644"
+        content: "ok\n"
+
+    - name: Set the private nginx server block
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/secucorp
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          server {
+              listen 172.16.20.10:80 default_server;
+              listen 127.0.0.1:80 default_server;
+              server_name _;
+              server_tokens off;
+              access_log /var/log/nginx/access.log combined;
+              error_log /var/log/nginx/error.log;
+              root /var/www/secucorp;
+              allow 127.0.0.1;
+              allow 172.16.0.0/16;
+              deny all;
+              location = /healthz {
+                  default_type text/plain;
+              }
+              location / {
+                  return 404;
+              }
+          }
+      notify: Restart nginx
+
+    - name: Enable the private site
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/secucorp
+        dest: /etc/nginx/sites-enabled/secucorp
+        state: link
+      notify: Restart nginx
+
+    - name: Disable the stock nginx site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      notify: Restart nginx
+
+    - name: Validate nginx configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Keep nginx running
+      ansible.builtin.systemd_service:
+        name: nginx
+        enabled: true
+        state: started
+
+    - name: Collect nginx logs with the existing Wazuh agent
+      ansible.builtin.include_role:
+        name: pilot_agent
+      vars:
+        pilot_agent_install_packages: false
+
+  post_tasks:
+    - name: Apply pending listener changes before verifying HTTP
+      ansible.builtin.meta: flush_handlers
+
+    - name: Verify the local health endpoint
+      ansible.builtin.uri:
+        url: http://127.0.0.1/healthz
+        return_content: true
+      register: nginx_health
+      failed_when: nginx_health.status != 200 or nginx_health.content | trim != 'ok'
+
+  handlers:
+    - name: Restart nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        state: restarted

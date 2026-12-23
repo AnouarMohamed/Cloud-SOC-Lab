@@ -6,6 +6,7 @@
     update_cache: true
     cache_valid_time: 3600
   tags: [pilot_packages]
+  when: pilot_agent_install_packages
 
 - name: Start the audit service
   ansible.builtin.systemd_service:
@@ -21,11 +22,13 @@
     mode: "0600"
     timeout: 60
   tags: [pilot_packages]
+  when: pilot_agent_install_packages
 
 - name: Install Wazuh agent
   ansible.builtin.apt:
     deb: /root/wazuh-agent_4.14.12-1_amd64.deb
   tags: [pilot_packages]
+  when: pilot_agent_install_packages
 
 - name: Create the dedicated telemetry log
   ansible.builtin.file:
@@ -36,6 +39,7 @@
     mode: "0640"
     access_time: preserve
     modification_time: preserve
+  when: pilot_agent_dmz_telemetry
 
 - name: Route only the lab firewall log messages into the telemetry file
   ansible.builtin.copy:
@@ -52,12 +56,20 @@
         action(type="omfile" file="/var/log/secucorp-telemetry.log" template="SecuCorpTelemetry")
       }
   register: pilot_syslog_config
+  when: pilot_agent_dmz_telemetry
 
 - name: Enable host telemetry routing
   ansible.builtin.systemd_service:
     name: rsyslog
     enabled: true
     state: "{{ 'restarted' if pilot_syslog_config.changed else 'started' }}"
+  when: pilot_agent_dmz_telemetry
+
+- name: Check whether the private web site is enabled
+  ansible.builtin.stat:
+    path: /etc/nginx/sites-enabled/secucorp
+    get_checksum: false
+  register: pilot_agent_web_site
 
 - name: Configure telemetry collection and enrollment
   ansible.builtin.template:
@@ -77,12 +89,14 @@
     mode: "0644"
     validate: /usr/sbin/nft -c -f %s
   register: pilot_nft_config
+  when: pilot_agent_dmz_telemetry
 
 - name: Load DMZ telemetry rules
   ansible.builtin.systemd_service:
     name: nftables
     enabled: true
     state: "{{ 'restarted' if pilot_nft_config.changed else 'started' }}"
+  when: pilot_agent_dmz_telemetry
 
 - name: Enable Wazuh agent
   ansible.builtin.systemd_service:
