@@ -1,0 +1,124 @@
+---
+- name: Build the SecuCorp Active Directory forest
+  hosts: phase2_windows
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    ansible_shell_type: sh
+    windows_command:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/files/run-windows-ssm.py"
+      - "{{ ansible_aws_ssm_region }}"
+      - "{{ inventory_hostname }}"
+  tasks:
+    - name: Configure the dedicated domain controller
+      when: ec2_tags.Name == 'srv-ad'
+      block:
+        - name: Prepare the host and check whether promotion is required
+          ansible.builtin.command:
+            argv: "{{ windows_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $computer = Get-CimInstance Win32_ComputerSystem
+              if ($computer.PartOfDomain -and $computer.Domain -ne 'secucorp.lab') {
+                throw 'This computer is already joined to another domain.'
+              }
+              if ($computer.DomainRole -ge 4) { '{"promote":false}'; exit 0 }
+              if ($computer.Name -ne 'SRV-AD') {
+                Rename-Computer -NewName 'srv-ad' -Force
+                exit 3010
+              }
+              if (-not (Get-WindowsFeature AD-Domain-Services).Installed) {
+                $feature = Install-WindowsFeature AD-Domain-Services -IncludeManagementTools
+                if (-not $feature.Success) { throw 'AD DS feature installation failed.' }
+                if ($feature.RestartNeeded -eq 'Yes') { exit 3010 }
+              }
+              '{"promote":true}'
+          register: domain_prepare
+          changed_when: false
+
+        - name: Promote the server to the first domain controller
+          when: (domain_prepare.stdout_lines | last | from_json).promote
+          block:
+            - name: Generate a short-lived certificate for the DSRM password
+              ansible.builtin.command:
+                argv: "{{ windows_command }}"
+                stdin: |
+                  $ErrorActionPreference = 'Stop'
+                  $settings = @{
+                    Type = 'DocumentEncryptionCert'
+                    Subject = 'CN=SecuCorp DSRM provisioning'
+                    CertStoreLocation = 'Cert:\LocalMachine\My'
+                    KeyExportPolicy = 'NonExportable'
+                    NotAfter = (Get-Date).AddDays(1)
+                  }
+                  $cert = New-SelfSignedCertificate @settings
+                  @{
+                    thumbprint = $cert.Thumbprint
+                    certificate = [Convert]::ToBase64String($cert.RawData)
+                  } | ConvertTo-Json -Compress
+              register: domain_certificate
+
+            - name: Store the DSRM password and encrypt it to the host certificate
+              ansible.builtin.command:
+                argv:
+                  - "{{ ansible_playbook_python }}"
+                  - "{{ playbook_dir }}/files/seal-windows-password.py"
+                  - "{{ ansible_aws_ssm_region }}"
+                  - /secucorp/ad/dsrm
+                stdin: "{{ (domain_certificate.stdout | from_json).certificate }}"
+              register: domain_envelope
+              changed_when: false
+              no_log: true
+
+            - name: Create the secucorp.lab forest and restart
+              ansible.builtin.command:
+                argv: "{{ windows_command }}"
+                stdin: |
+                  $ErrorActionPreference = 'Stop'
+                  if ((Get-CimInstance Win32_ComputerSystem).DomainRole -ge 4) { exit 0 }
+                  $envelope = @'
+                  {{ domain_envelope.stdout }}
+                  '@
+                  $cert = Get-Item 'Cert:\LocalMachine\My\{{ (domain_certificate.stdout | from_json).thumbprint }}'
+                  $password = ConvertTo-SecureString (Unprotect-CmsMessage -Content $envelope -To $cert) -AsPlainText -Force
+                  $forest = @{
+                    DomainName = 'secucorp.lab'
+                    DomainNetbiosName = 'SECUCORP'
+                    InstallDns = $true
+                    SafeModeAdministratorPassword = $password
+                    Force = $true
+                    NoRebootOnCompletion = $true
+                  }
+                  Install-ADDSForest @forest
+                  exit 3010
+              no_log: true
+          always:
+            - name: Remove the temporary credential transport key
+              ansible.builtin.command:
+                argv: "{{ windows_command }}"
+                stdin: |
+                  $ErrorActionPreference = 'Stop'
+                  $cert = Get-Item 'Cert:\LocalMachine\My\{{ (domain_certificate.stdout | from_json).thumbprint }}' -ErrorAction SilentlyContinue
+                  if ($cert) { Remove-Item -LiteralPath $cert.PSPath -DeleteKey }
+              when: domain_certificate.stdout is defined and domain_certificate is success
+
+        - name: Configure the VPC DNS forwarder and verify domain health
+          ansible.builtin.command:
+            argv: "{{ windows_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              if ((Get-ADDomain).DNSRoot -ne 'secucorp.lab') { throw 'Unexpected domain.' }
+              if ((Get-Service DNS).Status -ne 'Running') { throw 'DNS service is down.' }
+              $forwarder = Get-DnsServerForwarder
+              if (($forwarder.IPAddress -join ',') -ne '172.16.0.2' -or $forwarder.UseRootHint) {
+                Set-DnsServerForwarder -IPAddress '172.16.0.2' -UseRootHint $false
+                'dns_forwarder_updated'
+              }
+              Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.secucorp.lab' -Type SRV -Server 127.0.0.1
+              Resolve-DnsName -Name 'ssm.eu-west-3.amazonaws.com' -Type A -Server 127.0.0.1
+          register: domain_health
+          changed_when: "'dns_forwarder_updated' in domain_health.stdout"
+          until: domain_health is succeeded
+          retries: 12
+          delay: 10

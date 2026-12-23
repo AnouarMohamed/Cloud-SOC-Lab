@@ -8,6 +8,9 @@ filters:
 hostnames: [instance-id]
 compose:
   ansible_aws_ssm_instance_id: instance_id
+groups:
+  phase2_domain_controller: ec2_tags.Name == 'srv-ad'
+  phase2_domain_member: ec2_tags.Name == 'u3'
 keyed_groups:
   - key: ec2_tags.SecuCorpAnsible
     prefix: ""

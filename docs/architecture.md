@@ -44,7 +44,9 @@ reach the lab through SSM. Shuffle opens a DFIR-IRIS case and waits for human
 approval. After approval, memory and disk evidence is acquired, stored and
 verified before the affected host is isolated.
 
-The deployed Phase 2 pilot contains `fw-nips`, `siem`, and DMZ host `s1`.
+The Phase 2 pilot deployed `fw-nips`, `siem`, and DMZ host `s1`.
 The [pilot runbook](phase-2-pilot.md) records the verified path from a real
-ICMP probe through the DMZ host log to the Wazuh manager archive. The full
-topology and response workflow are tracked in [progress](progress.md).
+ICMP probe through the DMZ host log to the Wazuh manager archive. The
+[Windows rollout](phase-2-windows.md) added `srv-ad` and `u3` and verified
+Windows telemetry. The full topology and response workflow are tracked in
+[progress](progress.md).

@@ -1,0 +1,122 @@
+---
+- name: Join the Windows workstation to the SecuCorp domain
+  hosts: phase2_domain_member
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    ansible_shell_type: sh
+    windows_command:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/files/run-windows-ssm.py"
+      - "{{ ansible_aws_ssm_region }}"
+    workstation_command: "{{ windows_command + [inventory_hostname] }}"
+    controller_command: "{{ windows_command + groups['phase2_domain_controller'] }}"
+  tasks:
+    - name: Identify the domain controller before provisioning
+      ansible.builtin.assert:
+        that: groups.get('phase2_domain_controller', []) | length == 1
+
+    - name: Check whether the workstation needs to join
+      ansible.builtin.command:
+        argv: "{{ workstation_command }}"
+        stdin: |
+          $ErrorActionPreference = 'Stop'
+          $computer = Get-CimInstance Win32_ComputerSystem
+          if ($computer.PartOfDomain -and $computer.Domain -ne 'secucorp.lab') {
+            throw 'The workstation is already joined to another domain.'
+          }
+          if ($computer.PartOfDomain) { 'joined' } else { 'workgroup' }
+      register: workstation_status
+      changed_when: false
+
+    - name: Provision and apply the encrypted offline domain join
+      when: workstation_status.stdout == 'workgroup'
+      block:
+        - name: Generate the workstation's short-lived provisioning certificate
+          ansible.builtin.command:
+            argv: "{{ workstation_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $settings = @{
+                Type = 'DocumentEncryptionCert'
+                Subject = 'CN=SecuCorp workstation join'
+                CertStoreLocation = 'Cert:\LocalMachine\My'
+                KeyExportPolicy = 'NonExportable'
+                NotAfter = (Get-Date).AddDays(1)
+              }
+              $cert = New-SelfSignedCertificate @settings
+              @{
+                thumbprint = $cert.Thumbprint
+                certificate = [Convert]::ToBase64String($cert.RawData)
+              } | ConvertTo-Json -Compress
+          register: workstation_certificate
+
+        - name: Provision PC-USER on the domain controller and seal its join data
+          ansible.builtin.command:
+            argv: "{{ controller_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $certificate = [Security.Cryptography.X509Certificates.X509Certificate2]::new(
+                [Convert]::FromBase64String('{{ (workstation_certificate.stdout | from_json).certificate }}'))
+              $path = Join-Path "$env:windir\System32\config" ([guid]::NewGuid().ToString())
+              try {
+                & djoin.exe /provision /domain secucorp.lab /machine PC-USER /savefile $path /reuse | Out-Null
+                if ($LASTEXITCODE -ne 0) { throw "Domain provisioning failed with exit code $LASTEXITCODE." }
+                $payload = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+                Protect-CmsMessage -To $certificate -Content $payload
+              } finally {
+                Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+              }
+          register: workstation_envelope
+          no_log: true
+
+        - name: Join the workstation and restart through Systems Manager
+          ansible.builtin.command:
+            argv: "{{ workstation_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              if ((Get-CimInstance Win32_ComputerSystem).Domain -eq 'secucorp.lab') { exit 0 }
+              $envelope = @'
+              {{ workstation_envelope.stdout }}
+              '@
+              $cert = Get-Item 'Cert:\LocalMachine\My\{{ (workstation_certificate.stdout | from_json).thumbprint }}'
+              $path = Join-Path "$env:windir\System32\config" ([guid]::NewGuid().ToString())
+              try {
+                $payload = Unprotect-CmsMessage -Content $envelope -To $cert
+                [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($payload))
+                & djoin.exe /requestODJ /loadfile $path /windowspath $env:windir /localos
+                if ($LASTEXITCODE -ne 0) { throw "Domain join failed with exit code $LASTEXITCODE." }
+                $adapter = Get-NetIPAddress -IPAddress 172.16.10.13 -AddressFamily IPv4
+                Set-DnsClientServerAddress -InterfaceIndex $adapter.InterfaceIndex -ServerAddresses 172.16.30.10
+              } finally {
+                Remove-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+              }
+              exit 3010
+          no_log: true
+      always:
+        - name: Remove the temporary domain join transport key
+          ansible.builtin.command:
+            argv: "{{ workstation_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $cert = Get-Item 'Cert:\LocalMachine\My\{{ (workstation_certificate.stdout | from_json).thumbprint }}' -ErrorAction SilentlyContinue
+              if ($cert) { Remove-Item -LiteralPath $cert.PSPath -DeleteKey }
+          when: workstation_certificate.stdout is defined and workstation_certificate is success
+
+    - name: Verify workstation domain membership and the secure channel
+      ansible.builtin.command:
+        argv: "{{ workstation_command }}"
+        stdin: |
+          $ErrorActionPreference = 'Stop'
+          $computer = Get-CimInstance Win32_ComputerSystem
+          if ($computer.Name -ne 'PC-USER' -or $computer.Domain -ne 'secucorp.lab') {
+            throw 'The expected workstation name or domain membership is missing.'
+          }
+          Resolve-DnsName -Name '_ldap._tcp.dc._msdcs.secucorp.lab' -Type SRV -Server 172.16.30.10
+          if (-not (Test-ComputerSecureChannel)) { throw 'The workstation secure channel failed.' }
+          'PC-USER domain membership and secure channel verified'
+      register: workstation_health
+      until: workstation_health is succeeded
+      retries: 12
+      delay: 10
+      changed_when: false

@@ -1,0 +1,111 @@
+---
+- name: Create synthetic SecuCorp users and groups
+  hosts: phase2_domain_controller
+  gather_facts: false
+  vars:
+    ansible_connection: local
+    ansible_shell_type: sh
+    windows_command:
+      - "{{ ansible_playbook_python }}"
+      - "{{ playbook_dir }}/files/run-windows-ssm.py"
+      - "{{ ansible_aws_ssm_region }}"
+      - "{{ inventory_hostname }}"
+    lab_users:
+      - {name: alex.analyst, group: Lab Analysts}
+      - {name: sam.employee, group: Lab Employees}
+  tasks:
+    - name: Generate a short-lived certificate for the lab user passwords
+      ansible.builtin.command:
+        argv: "{{ windows_command }}"
+        stdin: |
+          $ErrorActionPreference = 'Stop'
+          if ((Get-ADDomain).DNSRoot -ne 'secucorp.lab') { throw 'Unexpected domain.' }
+          $settings = @{
+            Type = 'DocumentEncryptionCert'
+            Subject = 'CN=SecuCorp lab user provisioning'
+            CertStoreLocation = 'Cert:\LocalMachine\My'
+            KeyExportPolicy = 'NonExportable'
+            NotAfter = (Get-Date).AddDays(1)
+          }
+          $cert = New-SelfSignedCertificate @settings
+          @{
+            thumbprint = $cert.Thumbprint
+            certificate = [Convert]::ToBase64String($cert.RawData)
+          } | ConvertTo-Json -Compress
+      register: user_certificate
+
+    - name: Provision synthetic accounts using encrypted passwords
+      block:
+        - name: Store the passwords as SecureStrings and seal them to the domain controller
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python }}"
+              - "{{ playbook_dir }}/files/seal-windows-password.py"
+              - "{{ ansible_aws_ssm_region }}"
+              - "/secucorp/ad/users/{{ item.name }}"
+            stdin: "{{ (user_certificate.stdout | from_json).certificate }}"
+          loop: "{{ lab_users }}"
+          register: user_envelopes
+          changed_when: false
+          no_log: true
+
+        - name: Create each synthetic account and set its lab group membership
+          ansible.builtin.command:
+            argv: "{{ windows_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $name = '{{ item.item.name }}'
+              $groupName = '{{ item.item.group }}'
+              $group = Get-ADGroup -Filter { Name -eq $groupName }
+              if (-not $group) {
+                $group = New-ADGroup -Name $groupName -GroupScope Global -GroupCategory Security -PassThru
+                'group_created'
+              }
+              $user = Get-ADUser -Filter { SamAccountName -eq $name }
+              if (-not $user) {
+                $envelope = @'
+              {{ item.stdout }}
+              '@
+                $cert = Get-Item 'Cert:\LocalMachine\My\{{ (user_certificate.stdout | from_json).thumbprint }}'
+                $password = ConvertTo-SecureString (Unprotect-CmsMessage -Content $envelope -To $cert) -AsPlainText -Force
+                $settings = @{
+                  Name = $name
+                  SamAccountName = $name
+                  UserPrincipalName = "$name@secucorp.lab"
+                  AccountPassword = $password
+                  Enabled = $true
+                  PassThru = $true
+                }
+                $user = New-ADUser @settings
+                'user_created'
+              }
+              if ($name -notin (Get-ADGroupMember -Identity $group).SamAccountName) {
+                Add-ADGroupMember -Identity $group -Members $user
+                'membership_added'
+              }
+          loop: "{{ user_envelopes.results }}"
+          register: user_result
+          changed_when: user_result.stdout | length > 0
+          no_log: true
+      always:
+        - name: Remove the temporary lab-user credential transport key
+          ansible.builtin.command:
+            argv: "{{ windows_command }}"
+            stdin: |
+              $ErrorActionPreference = 'Stop'
+              $cert = Get-Item 'Cert:\LocalMachine\My\{{ (user_certificate.stdout | from_json).thumbprint }}'
+              Remove-Item -LiteralPath $cert.PSPath -DeleteKey
+
+    - name: Verify enabled users and their group memberships
+      ansible.builtin.command:
+        argv: "{{ windows_command }}"
+        stdin: |
+          $ErrorActionPreference = 'Stop'
+          {% for user in lab_users %}
+          if (-not (Get-ADUser -Identity '{{ user.name }}').Enabled -or
+              '{{ user.name }}' -notin (Get-ADGroupMember -Identity '{{ user.group }}').SamAccountName) {
+            throw 'Expected lab user or group membership is missing.'
+          }
+          '{{ user.name }} is enabled and belongs to {{ user.group }}'
+          {% endfor %}
+      changed_when: false

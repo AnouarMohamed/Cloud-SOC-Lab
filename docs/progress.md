@@ -35,11 +35,15 @@ The owner selected an initial Windows rollout using the existing Free plan.
 The approved plan deployed both hosts, and SSM and Ansible reached both.
 Both Windows agents sent real PowerShell 4104 and Sysmon event 1 records
 to the Wazuh manager archive with egress off.
+The `secucorp.lab` domain, two synthetic users and their groups are live.
+`u3` joined as `PC-USER` and passed the DNS and secure-channel checks.
+A synthetic user's successful credential validation reached Wazuh as
+domain controller Security events 4624 and 4776.
 The [Windows rollout](phase-2-windows.md) records the saved plan, checks,
 cost, and canonical inputs. The confirmed Paris Standard On-Demand
 quota is 16 vCPUs. Keeping the pilot firewall and SIEM sizes, the full
-Phase 2 roster would need 24 vCPUs if all hosts run together. Windows and
-AD configuration, additional Linux agents, and the web stack remain open.
+Phase 2 roster would need 24 vCPUs if all hosts run together. Additional
+Linux hosts and agents and the web stack remain open.
 The ICMP check covered raw manager archives. Indexer queries, new TCP
 connection ingestion, and scan correlation are still unverified.
 

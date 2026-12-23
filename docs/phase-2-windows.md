@@ -46,9 +46,8 @@ The older pilot inputs omit the Windows hosts.
    Use SSM to verify the OS version, then check that the Ansible
    dynamic inventory lists them under `phase2_windows`.
 3. Confirm the nightly stop schedule includes both IDs.
-4. Provision `secucorp.lab` and join `u3`. Verify DNS and domain
-   membership, then prove Windows telemetry reaches Wazuh. These guest
-   configuration steps and their verification are pending.
+4. Provision `secucorp.lab` and join `u3`. Verify DNS, domain membership,
+   and Windows telemetry in Wazuh.
 
 EC2 confirmed both addresses, the approved instance type, two encrypted
 40 GiB gp3 disks, IMDSv2, and no public addresses. Systems Manager
@@ -90,3 +89,40 @@ Query `/var/ossec/logs/archives/archives.json` on the manager for that
 marker and each agent name. The 2026-12-23 check found PowerShell event
 4104 and Sysmon event 1 for both `secucorp-srv-ad` and `secucorp-u3`.
 The check read manager archives and did not query the indexer.
+
+## Active Directory
+
+Use the same controller Ansible environment to run these playbooks in order:
+
+```bash
+rtk proxy ansible-playbook ansible/playbooks/windows-domain-controller.yml
+rtk proxy ansible-playbook ansible/playbooks/windows-domain-join.yml
+rtk proxy ansible-playbook ansible/playbooks/windows-domain-users.yml
+```
+
+The domain playbooks use SSM Run Command for Windows role changes and
+reboots. SSM can resume a script after reboot when it returns exit code
+3010. A Session Manager shell stalled during the initial Windows reboot.
+Run Command completed the promotion and the subsequent DNS check.
+[Systems Manager reboot behavior](https://docs.aws.amazon.com/systems-manager/latest/userguide/send-commands-reboot.html)
+
+The DSRM password and synthetic user passwords are stored as SecureStrings
+under `/secucorp/ad/`. The controller seals each password to a short-lived
+host certificate. The workstation joins using an encrypted offline join
+package so it does not receive a domain administrator credential. The
+playbooks remove the temporary private keys and offline join files.
+[Microsoft offline domain join](https://learn.microsoft.com/windows-server/remote/remote-access/directaccess/directaccess-offline-domain-join)
+
+Live checks confirmed that `srv-ad.secucorp.lab` served the domain controller
+SRV record and resolved the SSM endpoint through the VPC DNS forwarder.
+The workstation joined as `PC-USER.secucorp.lab`. Its DNS query for the DC
+record succeeded and `Test-ComputerSecureChannel` passed. The controller
+playbook passed a second run with zero changes.
+The lab user play verified enabled `alex.analyst` and `sam.employee` accounts
+with membership in `Lab Analysts` and `Lab Employees`, respectively.
+From `PC-USER`, a successful credential check used .NET
+`PrincipalContext.ValidateCredentials` against `srv-ad.secucorp.lab`.
+The Wazuh manager archive recorded domain controller Security events
+4624 and 4776 for the account.
+An interactive-style process launch under the same user was denied from
+the SSM service session, so interactive logon remains unverified.
