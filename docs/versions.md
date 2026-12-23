@@ -28,14 +28,19 @@ Observed workstation versions (not independently validated release selections):
 AWS CLI 2.36.44, ansible-core 2.21.4, Docker 29.10.1, Git 2.56.1, jq 1.8.1.
 Fedora 43, x86_64. No changes made to installed tools in phase 0.
 
+The phase 1 Paris AMI is `ami-04d8983ffbc0a7d1b`, publisher `099720109477`,
+Canonical parameter version 90. Its live guest reported nftables
+`1.0.9-1ubuntu0.2` and SSM Agent `3.3.4793.0` at snap revision `13349`.
+The AMI determines the initial agent revision. Snap updates can change it.
+
 Pending exact pins, required before implementation:
 
-- Phase 1: nftables, Suricata/NFQUEUE packages, SSM agent; tflint, Checkov,
-  Trivy, gitleaks, ansible-lint and CI actions (full commit SHAs). Validate the
+- CI: tflint, Checkov, Trivy, gitleaks, ansible-lint and additional actions
+  (full commit SHAs). Validate the
   existing ansible-core release against collection and Python requirements.
 - Phase 2: Docker Engine/Compose, Nginx, DVWA and DB image digests, auditd,
   Sysmon executable and community configuration commit, Windows collections.
-- Phase 3: Zeek, ET Open rules snapshot/hash, Sigma schema/tooling.
+- Phase 3: Suricata/NFQUEUE, Zeek, ET Open rules snapshot/hash, Sigma schema/tooling.
 - Phase 4: Caldera, Atomic Red Team, Volatility 3, Plaso, Timesketch, Hayabusa,
   Chainsaw, Sleuth Kit, Autopsy and memory acquisition tool/driver.
 - Phase 5: Shuffle, DFIR-IRIS, MISP, Velociraptor and dependencies, Grafana,

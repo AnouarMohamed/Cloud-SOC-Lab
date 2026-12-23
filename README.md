@@ -2,17 +2,18 @@
 
  incident-response lab on AWS, built with OpenTofu and Ansible.
 
-**Status: phase 1. State store deployed. Network and firewall plan awaiting approval.**
+**Status: phase 1 foundation deployed in Paris.**
 
 - [Implementation plan, costs, decisions and risks](docs/plan.md)
+- [Architecture and evidence flow](docs/architecture.md)
 - [Progress and session handoff](docs/progress.md)
 - [Phase 0 verification and workstation runbook](docs/phase-0.md)
 - [Phase 1 bootstrap, network and operations runbook](docs/phase-1.md)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.
-Each infrastructure apply or destroy requires a saved encrypted plan, change/cost
-summary and the owner's explicit `approve`; only that exact plan may be applied.
+Review each encrypted infrastructure plan and its costs before applying the
+exact saved file. Incident response still requires human approval before acquisition.
 
 The owner supplies and runs attack scripts. External scripts stay in ignored
 `simulations/external/`; this repository will provide defensive detection checks

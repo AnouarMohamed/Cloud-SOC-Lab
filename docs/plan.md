@@ -146,19 +146,18 @@ References: [AWS middlebox routing](https://docs.aws.amazon.com/vpc/latest/userg
 
 ## Bootstrap and apply contract
 
-Create the approved seed KMS key using AWS CLI during phase 1, then import it for
-managed lifecycle. Do not create it in phase 0. Its ARN is nonsecret local config.
-Use it to encrypt the very first local bootstrap state and saved plan. Create
-state bucket, versioning, public-access block, TLS policy and KMS protection;
-migrate the already-encrypted state to S3 with `use_lockfile=true`. Prefer separate
-state-encryption keys per state. Protect keys from deletion while state/evidence
-still needs them. No plaintext fallback or guessed bootstrap credentials.
+Phase 1 creates the dedicated seed KMS key with AWS CLI and uses it for the
+encrypted local bootstrap state and saved plan. The bootstrap root creates the
+state bucket, versioning, public-access block, TLS policy and separate lab KMS
+key. The lab root stores encrypted state in S3 with `use_lockfile=true`. Back up
+the encrypted bootstrap state and protect both keys while state depends on them.
 
 Before EVERY apply/destroy: validate, create encrypted plan with `-out`, record
-plan SHA-256 plus source commit/account/region, summarize resource changes and
-incremental + residual cost, wait for literal owner `approve`, then apply that
-exact saved plan. Destroy uses `tofu plan -destroy -out=...` then approved saved
-plan apply, not an unreviewed direct destroy. Replan invalidates approval.
+plan SHA-256 plus source commit/account/region, and summarize resource changes
+and incremental and residual costs. Apply the exact checked plan under the
+owner's standing authorization. Destroy uses `tofu plan -destroy -out=...`
+followed by application of the checked file. Repeat checks and cost review if
+the plan changes.
 No CI auto-apply; short-lived GitHub OIDC trust restricted to this repo/ref or
 protected environment. PR checks from untrusted forks receive no AWS privileges.
 
@@ -170,7 +169,7 @@ protected environment. PR checks from untrusted forks receive no AWS privileges.
 | Phase | Work | Must verify before declaring success |
 |---|---|---|
 | 0 | Workstation, architecture, version register, costs and risks | Command results, blockers, owner review; no resources |
-| 1 | Bootstrap, network, nftables, alert-only inline Suricata, SSM, budget, scheduler | Encrypted saved-plan approval; SSM with egress off; no internet inbound; symmetric routes; stop/start; scheduled stop; notification delivery |
+| 1 | Bootstrap, network, nftables, SSM, budget, scheduler | Verified encrypted plan, SSM with egress off, lab-only ingress, route symmetry, stop/start, scheduled stop, notification delivery |
 | 2 | Wazuh, victims, AD secucorp.lab, fake users/groups, u3 join, auditd/Sysmon/PowerShell logs, DVWA/Nginx | Agent health; domain login; test event ingestion; ICMP/new-connection nftables logs on every DMZ host; internal-only web |
 | 3 | Mirroring, VXLAN processing, Zeek, ET Open, IPS toggle, rules and dashboard | Actual packets and logs from each source; alert-only vs block; cross-agent scan correlation; indexer results for owner-run tests |
 | 4 | Kali/Caldera/Atomic installation, external-run runbook, forensic host/tools, evidence vault | Marketplace subscription; negative scope checks; kill-switch; tool versions; evidence upload/hash/retention; no custom attack code |

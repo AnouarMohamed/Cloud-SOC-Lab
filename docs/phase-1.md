@@ -2,7 +2,7 @@
 
 Phase 1 uses two plans. The bootstrap plan creates the state store. Only then
 can the lab root initialize its remote backend and save the foundation plan.
-Each plan requires its own `approve` reply. Apply the approved file as saved.
+Verify the checksum and intended changes, then apply the exact saved file.
 
 ## Account preflight
 
@@ -41,6 +41,8 @@ set the approved region, AZ and AMI, and pass the budget recipient in local
 variables. Initialize the lab backend with the bootstrap bucket, region, object
 key `lab/state`, and `kms_key_id` set to the lab key ARN. Pass a private variable
 file and `-out` when planning. Keep plan and output logs under `.local`.
+Set `firewall_instance_type = "t3.small"` in the local lab variables for this
+account to match the deployed size. The default for eligible accounts is `t3.medium`.
 
 ## Costs and stop procedure
 
@@ -48,10 +50,10 @@ The bootstrap plan adds six resources and incurs approximately $1/month for
 the lab KMS key plus usage, or $2/month including the seed key. See
 [KMS pricing](https://aws.amazon.com/kms/pricing/).
 
-AWS Price List lookup returned $0.0472/hour for the firewall. At 730 hours,
-compute is $34.46, two interface endpoints at $0.011/hour each cost $16.06,
+AWS Price List returned $0.0236/hour for the deployed `t3.small`. At 730 hours,
+compute is $17.23, two interface endpoints at $0.011/hour each cost $16.06,
 and 20 GB of gp3 at $0.0928/GB-month costs $1.86. With two KMS keys, the
-default-egress foundation estimate is **$54.38/month** plus usage and tax.
+default-egress foundation estimate is **$37.15/month** plus usage and tax.
 With the firewall stopped, recurring baseline is **about $19.92/month**.
 Temporary egress allocates one public IPv4 at $0.005/hour. S3, KMS requests,
 endpoint processing and excess data transfer can add charges.
@@ -60,10 +62,10 @@ endpoint processing and excess data transfer can add charges.
 The Make targets scope EC2 operations to the lab project tag. Start also requires
 `AutoStart=true`. The schedule uses explicit instance IDs supplied by OpenTofu.
 Stopping leaves endpoints, keys, and disks deployed. Teardown requires a saved
-destroy plan and separate approval. Keep the bootstrap bucket and its keys
+destroy plan and cost review. Keep the bootstrap bucket and its keys
 until all dependent state has been removed or migrated.
 
-## Verification after an approved lab apply
+## Verification after lab deployment
 
 1. Check instance metadata requires IMDSv2, the root volume is encrypted, the
    firewall ENI has source/destination check off, and the instance has no public
@@ -92,10 +94,32 @@ applying the saved bootstrap file added all six resources. AWS API checks
 confirmed S3 versioning, KMS encryption, all public-access blocks and a
 nonpublic bucket policy.
 
-Lab `init` against the new S3 backend succeeded. Lab `plan -out` saved an
-encrypted payload with 72 additions and no updates or deletions. The plan
-inspection confirmed one instance with IMDSv2 and an encrypted disk, no EIP,
-lab-only security group ingress and `lab_egress=false`. The plan digest is
-`65462f1dad2bdc648e389c02375ada77aa90593b3ef669bf2719c7810caa0f47`.
-The firewall, SSM sessions, forwarding, schedule and notification delivery
-remain untested until the lab plan is approved and applied.
+Lab `init` against the new S3 backend succeeded. The first encrypted plan
+requested 72 additions. AWS created the network but rejected `t3.medium` under
+this account's Free Tier restrictions. The regional EC2 eligibility API listed
+`t3.small` with the same architecture and 2 GiB of RAM. The checked retry plan
+added only the firewall EC2 instance, its Scheduler IAM policy and the schedule.
+It applied successfully with 3 additions and no updates or deletions. SHA-256
+`da7778c4d4b2dc80e7eb90def706dd7c4ab1f8b770df435581835f2b817164d6`.
+
+Live AWS checks confirmed 30 active inter-subnet routes to the firewall ENI,
+three available endpoints, the $50 budget, and the enabled 22:00 Casablanca
+schedule. The firewall has no public IP, requires IMDSv2, uses encrypted gp3,
+and has source/destination checks disabled. The Session Manager interactive
+command returned its expected marker. SSM Run Command reported cloud-init
+complete, nftables `1.0.9-1ubuntu0.2` active, SSM Agent `3.3.4793.0` at snap
+revision `13349`, forwarding enabled, default drop, no NAT table, and an external
+HTTPS request that failed as expected.
+
+`make stop` reached EC2 state `stopped`. `make start` returned it to `running`.
+The firewall and external HTTPS checks passed again over SSM after restart.
+The firewall was left running for the nightly schedule.
+The instance resource ignores the EC2 provider's source/destination check
+default so the managed ENI remains the owner of that setting. The final
+OpenTofu refresh plan reported no changes. Both mocked network tests passed.
+
+Live packet forwarding between subnets awaits additional hosts. Allowing
+installation egress, scheduled invocation and budget email delivery remain
+untested. Check the billing console for credit consumption and service eligibility
+before sizing the Windows and SIEM hosts. The firewall's reduced memory must be
+reassessed before adding inline inspection.

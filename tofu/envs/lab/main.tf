@@ -61,6 +61,14 @@ variable "lab_egress" {
   type    = bool
   default = false
 }
+variable "firewall_instance_type" {
+  type    = string
+  default = "t3.medium"
+  validation {
+    condition     = contains(["t3.small", "t3.medium"], var.firewall_instance_type)
+    error_message = "Choose t3.medium or the Free Tier eligible t3.small."
+  }
+}
 variable "budget_usd" {
   type    = number
   default = 50
@@ -106,10 +114,11 @@ module "network" {
 }
 
 module "compute" {
-  source          = "../../modules/compute"
-  firewall_eni_id = module.network.firewall_eni_id
-  firewall_ami_id = data.aws_ami.firewall.id
-  lab_egress      = var.lab_egress
+  source                 = "../../modules/compute"
+  firewall_eni_id        = module.network.firewall_eni_id
+  firewall_ami_id        = data.aws_ami.firewall.id
+  firewall_instance_type = var.firewall_instance_type
+  lab_egress             = var.lab_egress
 }
 
 module "schedule" {

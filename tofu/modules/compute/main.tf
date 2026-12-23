@@ -1,6 +1,7 @@
 variable "firewall_eni_id" { type = string }
 variable "firewall_ami_id" { type = string }
 variable "lab_egress" { type = bool }
+variable "firewall_instance_type" { type = string }
 
 resource "aws_iam_role" "firewall" {
   name = "secucorp-firewall"
@@ -39,7 +40,7 @@ resource "aws_iam_instance_profile" "firewall" {
 
 resource "aws_instance" "firewall" {
   ami                         = var.firewall_ami_id
-  instance_type               = "t3.medium"
+  instance_type               = var.firewall_instance_type
   iam_instance_profile        = aws_iam_instance_profile.firewall.name
   user_data_replace_on_change = true
   user_data = templatefile("${path.module}/firewall.sh.tftpl", {
@@ -63,6 +64,11 @@ resource "aws_instance" "firewall" {
   }
   tags       = { Name = "fw-nips", AutoStart = "true" }
   depends_on = [aws_iam_role_policy.firewall_ssm]
+
+  lifecycle {
+    # The managed ENI owns this setting. The instance default would re-enable it.
+    ignore_changes = [source_dest_check]
+  }
 }
 
 output "instance_id" { value = aws_instance.firewall.id }
