@@ -64,7 +64,7 @@ rtk proxy ansible-playbook ansible/playbooks/telemetry-pilot.yml
 
 The installer is locked to Wazuh 4.14.12 by SHA-256 and package verification.
 The agent package is checked against the vendor package-index digest. `auditd`
-uses the pinned Ubuntu Noble package. The assistant-generated dashboard password
+uses the pinned Ubuntu Noble package. The installer-generated dashboard password
 is stored at `/secucorp/pilot/wazuh/dashboard-admin` as a SecureString. Tasks
 that handle generated credentials use `no_log`. If the assistant fails, inspect
 service health and a sanitized log on the SIEM. Its transcript may contain a
@@ -107,6 +107,36 @@ one ordinary ICMP health probe from the firewall to `172.16.20.10` and checks
 for a new event in the manager's `/var/ossec/logs/archives/archives.json`.
 This checks ingestion. The multi-host Ping Scan rule belongs to phase 3.
 Return raw archives to the agreed retention before general use.
+
+### ICMP verification on 2026-12-23
+
+The first probe appeared in `/var/log/secucorp-telemetry.log` and incremented
+the Wazuh agent's collector counter. A separate userspace diagnostic message
+from the same file reached the manager archive. The kernel-tagged nftables
+record did not. The Wazuh firewall decoder can discard kernel records that
+lack an allow/drop action. The rsyslog output for the dedicated feed now uses
+the `secucorp-nftables` tag and preserves the timestamp, hostname, and packet
+fields. [Wazuh firewall logging issue](https://github.com/wazuh/wazuh/issues/7706)
+
+To reconfigure the existing agent without pulling packages, use the controller
+environment above and run:
+
+```bash
+rtk proxy ansible-playbook --syntax-check ansible/playbooks/telemetry-pilot.yml
+rtk proxy ansible-playbook ansible/playbooks/telemetry-pilot.yml \
+  --limit pilot_agent --skip-tags pilot_packages
+export LAB_ACCOUNT_ID="$(jq -er .account_id .local/pilot/lab.tfvars.json)"
+rtk proxy ./scripts/check-telemetry-pilot
+```
+
+Syntax passed. The agent play finished with 9 successful tasks, including
+2 changes, and no failures. `rsyslogd -N1` passed on `s1`. The telemetry
+check confirmed all three central Wazuh services were active and the agent
+was connected. One echo request sent from `fw-nips` to `172.16.20.10`
+received a reply and produced one new matching event in
+`/var/ossec/logs/archives/archives.json`. The check used the egress-off
+deployment. New TCP connection ingestion, alerting, indexing, and scan
+correlation were outside this verification.
 
 Measure connectivity again with egress off. Use `make stop` with the reviewed
 `LAB_ACCOUNT_ID` after verification to save credits. Stop retains the EBS disks,

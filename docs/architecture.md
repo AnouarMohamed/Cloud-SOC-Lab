@@ -20,8 +20,10 @@ flowchart LR
     AD -.->|Mirrored packets| NIDS
     DMZ -->|ICMP and connection logs| Wazuh[Wazuh SIEM]
     NIDS -->|Sensor events| Wazuh
+    Wazuh -->|Notification| Admin[Administrator]
     Wazuh -->|Correlated alert| Shuffle[Shuffle]
     Shuffle --> IRIS[DFIR-IRIS case]
+    Shuffle --> MISP[MISP enrichment]
     Shuffle --> Approval{Human approval}
     Approval --> Acquisition[Memory and disk acquisition]
     Acquisition --> Verify[Verify stored evidence and SHA-256]
@@ -30,8 +32,19 @@ flowchart LR
   Verify --> Vault[S3 evidence vault with Object Lock]
 ```
 
-AWS subnet route tables take the place of the core switch. Traffic Mirroring
-copies packets directly from source ENIs to the NIDS target. DMZ hosts also log
-ICMP locally so Wazuh can correlate events from several destinations. The sketch
-is a design reference. See the phase runbooks for what has been deployed and
-verified.
+AWS subnet route tables take the place of the core switch. The firewall and
+inline NIPS share the `fw-nips` host. Traffic Mirroring takes the place of the
+DMZ switch's mirror port and copies packets directly from source ENIs to the
+Suricata and Zeek host. DMZ hosts also log ICMP locally so Wazuh can correlate
+events from several destinations.
+
+The sketch's Internet segment maps to the private fake-internet subnet
+(`172.16.66.0/24`). The exercise host and C2 share that subnet, and operators
+reach the lab through SSM. Shuffle opens a DFIR-IRIS case and waits for human
+approval. After approval, memory and disk evidence is acquired, stored and
+verified before the affected host is isolated.
+
+The deployed Phase 2 pilot contains `fw-nips`, `siem`, and DMZ host `s1`.
+The [pilot runbook](phase-2-pilot.md) records the verified path from a real
+ICMP probe through the DMZ host log to the Wazuh manager archive. The full
+topology and response workflow are tracked in [progress](progress.md).

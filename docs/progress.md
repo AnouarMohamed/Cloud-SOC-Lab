@@ -1,6 +1,7 @@
 # Progress / session handoff
 
-Updated 2026-12-23. Phase 1 is deployed on `main`. Phase 2 pilot is underway.
+Updated 2026-12-23. Phase 1 is deployed on `main`. The Phase 2 pilot
+passed its end-to-end ICMP check. The rest of Phase 2 remains open.
 
 ## Active handoff: phase 2 pilot
 
@@ -13,11 +14,29 @@ The pilot infrastructure and both Ansible plays completed. Egress was restored
 to off by applying the checked plan, then verifying private routes, no public IPs,
 firewall startup and external HTTPS failure. The dashboard was reachable over an
 SSM port forward and AWS confirmed its credential type is `SecureString`.
-The DMZ agent reconnected after the firewall replacement. A real ICMP probe
-logged locally, but the journal source did not deliver it to the manager. The
-agent now reads the filtered kernel syslog file instead. See
-`.local/pilot/ansible-kernel-log.log` and `.local/pilot/telemetry-check.log`
-for the last validation attempts. The runbook preserves plan digests and recovery.
+The DMZ agent reconnected after the firewall replacement. The initial probe
+reached the dedicated log file and the Wazuh log collector read it, but the
+manager archive contained no kernel-tagged nftables event. The role now gives
+the filtered feed its own `secucorp-nftables` syslog tag. With egress off,
+`scripts/check-telemetry-pilot` confirmed an active agent and one new manager
+archive event from a real ICMP probe. The runbook records the commands and
+pending checks.
+
+Live checkpoint on 2026-12-23: `aws sts get-caller-identity` matched the
+account in the private pilot inputs. A refreshed `tofu plan` in
+`tofu/envs/lab` with the egress-off pilot inputs returned no changes
+(detailed exit code 0). State locking was disabled for this read-only check.
+An EC2 inventory query confirmed that `fw-nips` and `s1` (both `t3.small`)
+and `siem` (`m7i-flex.large`) were running in `eu-west-3` without public IPs.
+The follow-up telemetry check confirmed the Wazuh manager, indexer, dashboard
+and agent services were active. Stop the hosts with owner approval when idle.
+
+Next, review the rollout size and budget for the remaining Phase 2 hosts.
+The confirmed Paris Standard On-Demand quota is 16 vCPUs. Keeping the pilot
+firewall and SIEM sizes, the Phase 2 roster would need 24 vCPUs if all hosts
+run together. Windows and AD, additional Linux agents, and the web stack
+remain open. The ICMP check covered raw manager archives. Indexer queries,
+new TCP connection ingestion, and scan correlation are still unverified.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.
@@ -32,7 +51,7 @@ pilot; the rest of phase 2 remains open.
 - The full fleet needs more than the current 16-vCPU Standard On-Demand quota. Check eligible instance families and remaining credits before the next deployment.
 - About $37.15/month with the firewall running continuously, or $19.92/month stopped, before credits, metered usage and tax. The nightly schedule is enabled for 22:00 Africa/Casablanca.
 - After phase 1 review, begin phase 2 with Wazuh and the victim systems. Live traffic between subnets, temporary egress, actual scheduled invocation, budget delivery, OIDC and remaining scanner checks are pending.
-- Save and verify each encrypted infrastructure plan and review costs before using it. The owner granted standing authorization for infrastructure. Keep the incident response human approval barrier.
+- Before applying or destroying infrastructure, save the encrypted plan, summarize changes and cost, and wait for the owner to reply `approve`. Use the exact saved plan. Keep the incident response human approval barrier.
 
 For the workstation and planning handoff, see [phase 0](phase-0.md) and the [architecture](architecture.md).
 

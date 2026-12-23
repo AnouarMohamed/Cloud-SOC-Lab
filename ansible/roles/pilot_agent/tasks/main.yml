@@ -44,8 +44,12 @@
     group: root
     mode: "0644"
     content: |
+      # Give the lab feed its own tag so the Wazuh kernel firewall decoder
+      # does not discard nftables records that have no allow/drop verdict.
+      template(name="SecuCorpTelemetry" type="string"
+               string="%timereported:::date-rfc3164% %hostname% secucorp-nftables: %msg:::drop-last-lf%\n")
       if ($msg contains 'secucorp-icmp ' or $msg contains 'secucorp-new-tcp ') then {
-        action(type="omfile" file="/var/log/secucorp-telemetry.log" template="RSYSLOG_TraditionalFileFormat")
+        action(type="omfile" file="/var/log/secucorp-telemetry.log" template="SecuCorpTelemetry")
       }
   register: pilot_syslog_config
 
