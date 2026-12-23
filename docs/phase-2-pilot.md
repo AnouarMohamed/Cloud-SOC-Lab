@@ -87,6 +87,19 @@ replacement. Do not assume the phase 1 instance ID still exists.
 
 ## Verification and stop
 
+To open the dashboard, set `siem` to the running `siem` instance ID and use the
+Session Manager plugin on the checkout PATH:
+
+```bash
+rtk proxy aws ssm start-session --region eu-west-3 --target "$siem" \
+  --document-name AWS-StartPortForwardingSession \
+  --parameters '{"portNumber":["443"],"localPortNumber":["8443"]}'
+```
+
+Open `https://localhost:8443` and use the dashboard certificate from this
+deployment. The `admin` password is in the SecureString named above. Keep it out
+of console transcripts and screenshots.
+
 Check Wazuh services and installed versions through SSM. Confirm `secucorp-s1`
 is an active agent with `/var/ossec/bin/agent_control -l`. Run
 `rtk proxy ./scripts/check-telemetry-pilot` with `LAB_ACCOUNT_ID` set. It sends

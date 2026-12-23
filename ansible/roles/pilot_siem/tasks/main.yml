@@ -38,14 +38,17 @@
   when: not pilot_dashboard_config.stat.exists
 
 - name: Wait for the installer and check its exit status
+  delegate_to: localhost
+  become: false
+  vars:
+    ansible_connection: local
   ansible.builtin.command:
-    argv: [systemctl, show, secucorp-wazuh-install.service, --property=ExecMainStatus,SubState]
-  register: pilot_install_result
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - "{{ role_path }}/files/wait_for_wazuh.py"
+      - "{{ ansible_aws_ssm_region }}"
+      - "{{ inventory_hostname }}"
   changed_when: false
-  until: "'SubState=exited' in pilot_install_result.stdout or 'SubState=failed' in pilot_install_result.stdout"
-  retries: 60
-  delay: 10
-  failed_when: "'SubState=failed' in pilot_install_result.stdout or (pilot_install_result.stdout is search('SubState=exited') and 'ExecMainStatus=0' not in pilot_install_result.stdout)"
   when: not pilot_dashboard_config.stat.exists
 
 - name: Verify the installed central package versions
@@ -87,7 +90,16 @@
     ansible_connection: local
   become: false
   ansible.builtin.command:
-    argv: [aws, ssm, put-parameter, --region, eu-west-3, --cli-input-json, "file:///dev/stdin", --no-cli-pager]
+    argv:
+      - "{{ ansible_playbook_python }}"
+      - -c
+      - |
+        import json
+        import sys
+        import boto3
+
+        boto3.client('ssm', region_name=sys.argv[1]).put_parameter(**json.load(sys.stdin))
+      - "{{ ansible_aws_ssm_region }}"
     stdin: >-
       {{ {"Name": "/secucorp/pilot/wazuh/dashboard-admin",
           "Type": "SecureString",
