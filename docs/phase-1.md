@@ -87,4 +87,15 @@ Canonical SSM and EC2 image lookups, and Paris Price List lookups succeeded.
 Signed OpenTofu 1.13.13 and signed Session Manager plugin 1.2.835.0 ran locally.
 `kms create-key`, key rotation and alias setup succeeded. Bootstrap `init`,
 `validate` and `plan -out` succeeded. The plan has 6 additions, no changes or
-deletions, and an encrypted payload. Live deployment checks are pending.
+deletions, and an encrypted payload. After approval, the checksum matched and
+applying the saved bootstrap file added all six resources. AWS API checks
+confirmed S3 versioning, KMS encryption, all public-access blocks and a
+nonpublic bucket policy.
+
+Lab `init` against the new S3 backend succeeded. Lab `plan -out` saved an
+encrypted payload with 72 additions and no updates or deletions. The plan
+inspection confirmed one instance with IMDSv2 and an encrypted disk, no EIP,
+lab-only security group ingress and `lab_egress=false`. The plan digest is
+`65462f1dad2bdc648e389c02375ada77aa90593b3ef669bf2719c7810caa0f47`.
+The firewall, SSM sessions, forwarding, schedule and notification delivery
+remain untested until the lab plan is approved and applied.

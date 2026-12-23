@@ -2,7 +2,7 @@
 
  incident-response lab on AWS, built with OpenTofu and Ansible.
 
-**Status: phase 1 foundation. Bootstrap plan awaiting approval.**
+**Status: phase 1. State store deployed. Network and firewall plan awaiting approval.**
 
 - [Implementation plan, costs, decisions and risks](docs/plan.md)
 - [Progress and session handoff](docs/progress.md)
