@@ -1,0 +1,143 @@
+terraform {
+  required_version = "= 1.13.13"
+  backend "s3" {
+    use_lockfile = true
+    encrypt      = true
+  }
+  required_providers {
+    aws = {
+      source  = "hashicorp/aws"
+      version = "= 6.75.0"
+    }
+  }
+  encryption {
+    key_provider "aws_kms" "lab" {
+      kms_key_id = var.encryption_key_arn
+      region     = var.region
+      key_spec   = "AES_256"
+    }
+    method "aes_gcm" "lab" {
+      keys = key_provider.aws_kms.lab
+    }
+    state {
+      method   = method.aes_gcm.lab
+      enforced = true
+    }
+    plan {
+      method   = method.aes_gcm.lab
+      enforced = true
+    }
+  }
+}
+
+variable "region" {
+  type    = string
+  default = "eu-west-3"
+}
+variable "account_id" {
+  type = string
+}
+variable "encryption_key_arn" {
+  type = string
+}
+
+provider "aws" {
+  region              = var.region
+  allowed_account_ids = [var.account_id]
+  default_tags {
+    tags = { Project = "SecuCorpCloudSOC" }
+  }
+}
+
+variable "az" { type = string }
+variable "firewall_ami_id" {
+  type = string
+  validation {
+    condition     = can(regex("^ami-[0-9a-f]{17}$", var.firewall_ami_id))
+    error_message = "Supply a reviewed regional AMI ID from the Canonical SSM parameter."
+  }
+}
+variable "lab_egress" {
+  type    = bool
+  default = false
+}
+variable "budget_usd" {
+  type    = number
+  default = 50
+  validation {
+    condition     = var.budget_usd > 0
+    error_message = "The monthly budget must be positive."
+  }
+}
+variable "budget_email" {
+  type      = string
+  sensitive = true
+}
+variable "stop_timezone" {
+  type    = string
+  default = "Africa/Casablanca"
+}
+variable "stop_cron" {
+  type    = string
+  default = "cron(0 22 * * ? *)"
+}
+
+data "aws_ami" "firewall" {
+  owners = ["099720109477"]
+  filter {
+    name   = "image-id"
+    values = [var.firewall_ami_id]
+  }
+  filter {
+    name   = "architecture"
+    values = ["x86_64"]
+  }
+  filter {
+    name   = "name"
+    values = ["ubuntu/images/hvm-ssd-gp3/ubuntu-noble-24.04-amd64-server-*"]
+  }
+}
+
+module "network" {
+  source     = "../../modules/network"
+  region     = var.region
+  az         = var.az
+  lab_egress = var.lab_egress
+}
+
+module "compute" {
+  source          = "../../modules/compute"
+  firewall_eni_id = module.network.firewall_eni_id
+  firewall_ami_id = data.aws_ami.firewall.id
+  lab_egress      = var.lab_egress
+}
+
+module "schedule" {
+  source       = "../../modules/schedule"
+  instance_ids = [module.compute.instance_id]
+  account_id   = var.account_id
+  region       = var.region
+  timezone     = var.stop_timezone
+  stop_cron    = var.stop_cron
+}
+
+resource "aws_budgets_budget" "lab" {
+  name         = "secucorp-monthly-account-spend"
+  budget_type  = "COST"
+  limit_amount = tostring(var.budget_usd)
+  limit_unit   = "USD"
+  time_unit    = "MONTHLY"
+
+  dynamic "notification" {
+    for_each = { actual50 = ["ACTUAL", 50], actual80 = ["ACTUAL", 80], actual100 = ["ACTUAL", 100], forecast100 = ["FORECASTED", 100] }
+    content {
+      comparison_operator        = "GREATER_THAN"
+      notification_type          = notification.value[0]
+      threshold                  = notification.value[1]
+      threshold_type             = "PERCENTAGE"
+      subscriber_email_addresses = [var.budget_email]
+    }
+  }
+}
+
+output "firewall_instance_id" { value = module.compute.instance_id }

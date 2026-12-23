@@ -1,0 +1,47 @@
+#!/bin/bash
+set -euo pipefail
+sysctl -w net.ipv4.ip_forward=0
+command -v nft
+test "$(dpkg-query -W -f='$${Version}' nftables)" = "1.0.9-1ubuntu0.2"
+cat >/etc/nftables.conf <<'NFT'
+flush ruleset
+table inet secucorp {
+  chain input {
+    type filter hook input priority filter; policy drop;
+    iifname "lo" accept
+    ct state established,related accept
+    udp sport 67 udp dport 68 accept
+  }
+  chain forward {
+    type filter hook forward priority filter; policy drop;
+    ct state invalid drop
+    ip saddr 172.16.66.0/24 ip daddr != 172.16.0.0/16 drop
+    ip saddr 172.16.66.0/24 ip daddr { 172.16.40.0/24, 172.16.50.0/24 } drop
+    ip saddr 172.16.0.0/16 ip daddr 172.16.0.0/16 accept
+%{ if lab_egress ~}
+    ct state established,related accept
+    ip saddr 172.16.0.0/16 tcp dport { 80, 443 } accept
+%{ endif ~}
+  }
+}
+%{ if lab_egress ~}
+table ip secucorp_nat {
+  chain postrouting {
+    type nat hook postrouting priority srcnat; policy accept;
+    ip saddr 172.16.0.0/16 ip daddr != 172.16.0.0/16 masquerade
+  }
+}
+%{ endif ~}
+NFT
+nft -c -f /etc/nftables.conf
+# Forwarding stays disabled until the firewall loads on every boot.
+install -d /etc/systemd/system/nftables.service.d
+cat >/etc/systemd/system/nftables.service.d/secucorp.conf <<'UNIT'
+[Service]
+ExecStartPost=/usr/sbin/sysctl -w net.ipv4.ip_forward=1
+ExecStop=
+ExecStop=/usr/sbin/sysctl -w net.ipv4.ip_forward=0
+UNIT
+systemctl daemon-reload
+systemctl enable nftables.service
+systemctl restart nftables.service

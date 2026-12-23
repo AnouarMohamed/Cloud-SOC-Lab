@@ -1,0 +1,29 @@
+name: OpenTofu validation
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Install verified OpenTofu release
+        run: |
+          curl --fail --silent --show-error --location https://get.opentofu.org/install-opentofu.sh -o "$RUNNER_TEMP/install-opentofu.sh"
+          bash "$RUNNER_TEMP/install-opentofu.sh" --install-method standalone --opentofu-version 1.13.13 --root-method none --install-path "$RUNNER_TEMP/opentofu" --symlink-path -
+          echo "$RUNNER_TEMP/opentofu" >> "$GITHUB_PATH"
+      - name: Check format and validate roots
+        run: |
+          tofu fmt -check -recursive
+          for root in bootstrap tofu/envs/lab; do
+            tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly
+            tofu -chdir="$root" validate
+          done
+          tofu -chdir=tofu/envs/lab test

@@ -2,11 +2,12 @@
 
 Student incident-response lab on AWS, built with OpenTofu and Ansible.
 
-**Status: phase 0, awaiting review. No infrastructure deployed.**
+**Status: phase 1 foundation. Bootstrap plan awaiting approval.**
 
 - [Implementation plan, costs, decisions and risks](docs/plan.md)
 - [Progress and session handoff](docs/progress.md)
 - [Phase 0 verification and workstation runbook](docs/phase-0.md)
+- [Phase 1 bootstrap, network and operations runbook](docs/phase-1.md)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.

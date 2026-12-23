@@ -1,8 +1,12 @@
 .PHONY: help start stop kill-switch
 
 help:
-	@printf '%s\n' 'Phase 0: documentation only. Read docs/plan.md and docs/progress.md.'
+	@printf "%s\n" "Read docs/phase-1.md for setup and verification." \
+	  "make start / make stop   Use LAB_ACCOUNT_ID and optionally LAB_REGION."
 
-start stop kill-switch:
-	@printf '%s\n' 'Unavailable in phase 0: no AWS action performed. See docs/progress.md.' >&2
+start stop:
+	@./scripts/lab-power $@
+
+kill-switch:
+	@printf "%s\n" "Unavailable until the attacker subnet is provisioned." >&2
 	@exit 1
