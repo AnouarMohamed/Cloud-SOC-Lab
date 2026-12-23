@@ -47,10 +47,10 @@
   ansible.builtin.systemd_service:
     name: nftables
     enabled: true
-    state: "{{ restarted if pilot_nft_config.changed else started }}"
+    state: "{{ 'restarted' if pilot_nft_config.changed else 'started' }}"
 
 - name: Enable Wazuh agent
   ansible.builtin.systemd_service:
     name: wazuh-agent
     enabled: true
-    state: "{{ restarted if pilot_agent_config.changed else started }}"
+    state: "{{ 'restarted' if pilot_agent_config.changed else 'started' }}"
