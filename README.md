@@ -1,6 +1,6 @@
-# SecuCorp Cloud SOC Lab
+#  Cloud SOC Lab
 
-Student incident-response lab on AWS, built with OpenTofu and Ansible.
+ incident-response lab on AWS, built with OpenTofu and Ansible.
 
 **Status: phase 0, awaiting review. No infrastructure deployed.**
 
