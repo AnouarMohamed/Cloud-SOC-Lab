@@ -22,8 +22,35 @@ selects the comma-separated names to start or stop. An omitted selection
 keeps the existing all-host behavior. The start command checks that the
 account is on the active Free plan before starting an instance.
 
+## Six-host core
+
+Use `make start-core` for the combined Windows, web and telemetry session.
+It selects `fw-nips`, `siem`, `srv-ad`, `u3`, `s1` and `s2`. These
+are the existing firewall and private routes, central Wazuh services,
+domain controller, domain-joined Windows workstation, and two distinct
+DMZ telemetry sources. `s1` serves the private Nginx health endpoint.
+`u1` and `u2` remain available for Linux client exercises when needed.
+
+The six hosts fit together at 12 of 16 vCPUs. Four vCPUs remain for later
+work, subject to instance eligibility and credits. This is the combined
+core session. Dedicated NIDS, SOC and forensics services are outside
+this roster and would exceed the remaining capacity together.
+Windows domain access, private HTTP and the two DMZ telemetry paths were
+verified in their rollout checks. Before recording, repeat the checks
+with the six hosts running together.
+
+Start the six after a full stop, or explicitly stop `u1` and `u2` first
+if they are running. `make start-core` leaves unselected hosts alone.
+At list price, running six saves `$0.0236/hour` in compute compared with
+all eight. Storage and endpoint costs stay the same while the two spare
+hosts are stopped.
+
 ```bash
 export LAB_ACCOUNT_ID="$(jq -er .account_id .local/phase-2-web/lab.tfvars.json)"
+
+# Start the combined session. Pause any unused Linux clients first.
+make stop LAB_HOSTS=u1,u2
+make start-core
 
 # Wazuh and the private Nginx health endpoint, with u1 as a client.
 make start LAB_HOSTS=fw-nips,siem,s1,u1
@@ -39,7 +66,7 @@ make start LAB_HOSTS=fw-nips,siem,srv-ad,u3
 make stop
 ```
 
-The three examples are different session sizes. Starting selected hosts
+These examples are different session sizes. Starting selected hosts
 does not stop hosts from an earlier session. Check the current EC2 state
 before switching exercises. The full eight-host fleet uses all 16 vCPUs
 in the current Paris quota. Keep the current two DMZ hosts for telemetry
@@ -50,6 +77,7 @@ validation and defer additional hosts until an exercise needs them.
 | Firewall, SIEM, s1, u1 | 8 | $0.17072 |
 | Firewall, SIEM, s1, s2, u1 | 10 | $0.18252 |
 | Firewall, SIEM, srv-ad, u3 | 8 | $0.53356 |
+| Firewall, SIEM, srv-ad, u3, s1, s2 | 12 | $0.56896 |
 | All eight deployed instances | 16 | $0.59256 |
 
 The existing 198 GiB of gp3 disks, two SSM interface endpoints and KMS

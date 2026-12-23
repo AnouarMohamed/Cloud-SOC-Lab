@@ -57,9 +57,13 @@ Nginx remains absent. Indexer queries and scan correlation are still open.
 
 The owner is staying on the AWS Free plan with no cash budget.
 Use the [Free plan runbook](free-plan.md) to start and stop only the hosts
-needed for a session. The current four running hosts were left running
+needed for a session. `make start-core` selects the six hosts needed for
+a combined Windows, web and telemetry session at 12 vCPUs. The four
+hosts already running were left running
 at the owner's request. Defer expansion beyond the eight deployed hosts
 while the current telemetry and Windows exercises fit on those hosts.
+The owner will record the final video using the Phase 7 checklist and
+voice-over.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.
