@@ -29,7 +29,10 @@ checks. Cold startup after a full shutdown remains untested.
 ## Silent recording checklist
 
 Use the [UTC capture index](evidence/screenshots/README.md) in order.
-The [screenshot pack](evidence/screenshots/pack/) contains all ten reviewed PNGs.
+The [original screenshot pack](evidence/screenshots/pack/) contains ten reviewed PNGs.
+The later [SIEM and IRIS capture set](evidence/screenshots/report-2026-12-24/README.md)
+shows the working investigation dashboards, Kubernetes alert details and case
+links. Use the [illustrated lab report](lab-report.md) for the complete narrative.
 
 1. Show the active Free plan, eight running hosts, two stopped spares and
    16 of 16 projected Paris vCPUs.
@@ -55,6 +58,7 @@ read-only gate against existing receipts.
   are separate integration work.
 - Other Wazuh detection rules still need live evidence from owner-run
   exercises. Show the verified scan result for this recording.
-- Wazuh authenticated and returned HTTP 200 for the saved dashboard object.
-  The expected authentication panel failed to appear within 75 seconds.
-  Use the real Discover result and indexer capture for rule 100110.
+- The initial capture timed out on the saved dashboard. The later SIEM and
+  IRIS capture set verifies all four investigation dashboards rendering live
+  data. The original Discover and indexer captures remain evidence for the
+  historical rule 100110 event.

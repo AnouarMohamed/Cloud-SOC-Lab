@@ -1,0 +1,72 @@
+[
+  {
+    "file": "wazuh-overview.png",
+    "captured_utc": "2026-12-24T09:34:04+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "SOC totals: 6,711 indexed alerts, 29 at level 10 or higher, nine historical reporting agents and a timeline.",
+    "sha256": "42c0fc8378220a2af0d5e9ffaa0a47b3b5167e799ea57d15cb182d6994a1615f"
+  },
+  {
+    "file": "wazuh-identity.png",
+    "captured_utc": "2026-12-24T09:34:11+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Authentication and endpoint view. Zero failed-authentication matches are retained honestly; the Windows source-address field contains data.",
+    "sha256": "ac1322b8543a5f63f11de618dcb1b3d71ea2c5b730eed5d5e4514be67cc4da24"
+  },
+  {
+    "file": "wazuh-network.png",
+    "captured_utc": "2026-12-24T09:34:17+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Network overview: 92 indexed alerts in scope, eight correlated scan matches, source addresses and sensor detections.",
+    "sha256": "382575198dc0338517df92bc57b9ba856cf01772584c3d4921097ba2b4a85a7b"
+  },
+  {
+    "file": "wazuh-kubernetes.png",
+    "captured_utc": "2026-12-24T09:34:23+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Three indexed Kubernetes alerts: two Falco shell detections and one Pod Security admission denial.",
+    "sha256": "8f0f8367f6493a70b9bf5f943e4067a0a534f14519e1bc140304e04d63935f76"
+  },
+  {
+    "file": "iris-original-case.png",
+    "captured_utc": "2026-12-24T09:34:31+00:00",
+    "url_path": "/case",
+    "purpose": "Original case 2, one related alert, alert 1 link and the human review step. Its initial escalation text is historical; approved acquisition is documented in the case runbook.",
+    "sha256": "411b33e8bceb18cc07d829499c1d5a5de8926c978c689de6bb3cae24d1e6386a"
+  },
+  {
+    "file": "iris-validation-case.png",
+    "captured_utc": "2026-12-24T09:34:35+00:00",
+    "url_path": "/case",
+    "purpose": "Case 3 explicitly identifies benign ICMP health-check validation and grants no response authorization.",
+    "sha256": "592f7024dd4ceec9bfd0cd6df0dfa40a8305c06ddceab6669feed78839763004"
+  },
+  {
+    "file": "wazuh-overview-details.png",
+    "captured_utc": "2026-12-24T09:36:03+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Severity and agent breakdowns, plus the high-severity queue with the real 09:08:10 rule 100110 alert.",
+    "sha256": "e9b24674d490da25480da83ea8f0cfe8280d10d8326f39ff2a921df21d3a031b"
+  },
+  {
+    "file": "wazuh-network-details.png",
+    "captured_utc": "2026-12-24T09:37:30+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Destination packet telemetry, mirrored Suricata observations and the correlated rule 100110 event at 09:08:10 UTC.",
+    "sha256": "4caf3ec861aebef83fd9df5cb7bc0282b2eb243230eaac982efa721f909b96f6"
+  },
+  {
+    "file": "wazuh-kubernetes-details.png",
+    "captured_utc": "2026-12-24T09:37:35+00:00",
+    "url_path": "/app/dashboards",
+    "purpose": "Falco rule 100900 rows and admission rule 100901, including namespace, HTTP 403 and audit ID.",
+    "sha256": "44c34cd243ab7a4eeda1f6340a8da6cadb6e8445b2ba4a75a89866cc079442ac"
+  },
+  {
+    "file": "iris-linked-alert.png",
+    "captured_utc": "2026-12-24T09:37:39+00:00",
+    "url_path": "/alerts",
+    "purpose": "Both imported Wazuh alerts and their links to cases 2 and 3. Two internal alert UUID labels are masked.",
+    "sha256": "55ec727cc859fd0d54fce24c625ea234b1d18ec9a2e97807f6751a9708d0c365"
+  }
+]

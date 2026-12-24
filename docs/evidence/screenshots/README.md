@@ -1,5 +1,9 @@
 # Phase 7 capture index
 
+For the later working Wazuh dashboards and IRIS case views, see the
+[24 December report captures](report-2026-12-24/README.md) and the
+[illustrated lab report](../../lab-report.md).
+
 Recording order is shown below. UTC times refer to screenshot creation. The browser views were captured with local Playwright and terminal views from a running VTE window. Each terminal ran the named live check. The PNGs retain private lab network addresses.
 
 | Captured (UTC) | Screenshot | Visible evidence |

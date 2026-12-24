@@ -6,6 +6,13 @@ is running locally.
 
 ## Phase 7 recording handoff
 
+The [illustrated lab report](lab-report.md) and its PDF bring together the
+owner's original architecture, deployed scope, live SIEM/IRIS captures and
+remaining work. The [new screenshot index](evidence/screenshots/report-2026-12-24/README.md)
+records capture times and SHA-256 values. The report session rechecked the
+private eight-host roster and Free plan, verified case 3's alert link, and
+passed the read-only case 2 evidence gate without repeating acquisition.
+
 The [silent recording checklist](phase-7.md) and [capture index](evidence/screenshots/README.md) cover the live eight-host demonstration. The startup script passed twice on the running roster. IRIS case 2, the read-only evidence gate and both Kubernetes archive checks passed. The owner kept `u3` connected. Containment and rollback remain deferred.
 
 The subsequent 24 December session rechecked the matching AWS account, active
