@@ -9,7 +9,10 @@ Kubernetes deployment gated until the owner reviews the Phase 5 outcome.
 On 2026-12-24, AWS reported an active Free plan, about $114.22 in
 remaining credits, and a Paris quota of 16 Standard On-Demand vCPUs.
 Seven lab hosts were running on 14 vCPUs. The two Linux spare hosts
-`u1` and `u2` were stopped.
+`u1` and `u2` were stopped. The account, credits, quota and inventory
+were checked again during the Phase 5 case handoff. AWS also confirmed
+the `m7i-flex.large` offering in the lab's availability zone. Repeat
+these checks after Phase 5 review before preparing a Kubernetes plan.
 
 The planned `t3.large` is ineligible for this Free plan. The available
 `m7i-flex.large` candidate has two vCPUs and 8 GiB of RAM and is Free

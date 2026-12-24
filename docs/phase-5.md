@@ -102,8 +102,8 @@ bridge replay returned case 2 after confirming that link.
 The three readiness unit tests passed. Running the readiness checker
 with the live case journal alone returned `BLOCKED` before contacting
 AWS. A read-only OpenTofu refresh against the Phase 4 inputs returned
-no changes. The next live verification requires the owner's decision
-recorded in IRIS and actual acquisition receipts from the approved host.
+no changes. At that checkpoint, the live evidence gate still required an
+IRIS decision and acquisition receipts from the approved host.
 
 ## Case 2 acquisition
 
@@ -175,16 +175,77 @@ When AWS reports `completed`, run the read-only gate:
   --snapshot snap-00b6315826430ac23
 ```
 
-The owner approved acquisition only. The next operator decision is
-whether to contain `u3` for this case. EC2 still reports it running and
-attached to its original security group. After any approved containment,
-check that existing non-management flows were interrupted and that the
-approved SSM access still works. After acquisition, `u3` still passed
-its domain secure-channel check and Wazuh was running.
+The owner approved acquisition only. A subsequent check passed the live
+evidence gate again and verified the snapshot metadata and manifest vault
+versions. The IRIS case and alert still linked to the exact indexed Wazuh
+rule 100110 document. The stored note's target and timestamp matched the
+private decision record. The note names the reviewer and was recorded
+through the local IRIS administrator account.
+
+## Case 2 containment and rollback
+
+The next owner decision covers a temporary containment check for `u3`
+(`PC-USER`). EC2 reported it running privately on its original security
+group. A fresh SSM Run Command verified the domain secure channel,
+private HTTP to `s1`, one established Wazuh TCP connection, and private DNS
+and TCP 443 reachability for both SSM endpoints. A baseline keep-alive
+probe returned three HTTP 200 responses on one socket. Windows uses the domain
+controller for DNS and uses ports 49152–65535 for dynamic TCP and UDP.
+
+The OpenTofu overlay `u3_containment_instance_id` defaults to null. The
+proposed change creates a stateless ACL and associates it with the users
+subnet, which currently uses the VPC default ACL. The ACL permits TCP 443
+to the two current private SSM endpoint addresses and TCP/UDP 53 to the
+domain controller for name resolution. Reply traffic from those addresses
+can reach the Windows dynamic port range. Other cross-subnet traffic is
+denied, including already tracked flows. The ACL has no additional AWS
+charge. It applies at the subnet boundary, so same-subnet traffic and
+AWS-exempt traffic such as the VPC resolver and instance metadata are
+outside its filtering scope. [AWS network ACL behavior and limitations](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-network-acls.html)
+
+1. Before preparing or applying the containment plan, match STS to the
+   canonical egress-off inputs and rerun the evidence gate. Verify that
+   `u3` is the only active instance in the users subnet and that the subnet
+   interfaces belong to `u3`, `u1` and `u2`. Keep `u1` and
+   `u2` stopped for the entire window and pause any starts in that subnet.
+   Confirm the default ACL association, current endpoint ENIs, and fresh
+   SSM access. Stop for review if the subnet, DNS or endpoint baseline
+   changes.
+2. Use the canonical inputs plus a private overlay with the approved
+   instance ID. Save the encrypted plan under the case's ignored local
+   directory. The reviewed diff should add one ACL with four allow rules
+   in each direction and one association, with no other resource changes.
+   Summarize the plan and cost. Apply the exact saved file only after the
+   owner explicitly approves the planned containment.
+3. In a private SSM PowerShell session on `PC-USER`, run
+   [the keep-alive probe](../playbooks/check_u3_http.ps1) inside a
+   script block. Wait for two HTTP 200 responses on one socket before
+   applying. Correlate any interruption with the ACL association time.
+   If the probe ends before the apply, rerun it and establish a baseline
+   before proceeding. A successful command exit alone does not establish
+   interruption.
+4. Open a fresh SSM session and run a fresh SSM command. Check that new
+   HTTP connections to `s1`, LDAP to `srv-ad`, and Wazuh TCP 1514
+   to `siem` fail from `u3`. Independently confirm `s1` is still serving
+   HTTP from a different lab host. Confirm private SSM DNS and HTTPS still
+   work and check the EC2 association. If an intended block fails or
+   management is lost, record the failure and prepare the rollback
+   immediately through the AWS control plane.
+5. To restore access, refresh and save a new encrypted plan with the
+   canonical inputs alone. Expect deletion of the temporary association
+   and its ACL only. The pinned provider restores the default ACL when
+   deleting the association. Summarize the two deletions and their cost
+   and wait for the owner's approval of that exact rollback plan.
+   After applying it, verify the original ACL association, fresh private
+   SSM access, AD DNS and secure channel, private HTTP 200, and Wazuh
+   reconnection. Record the actual outcomes in IRIS and stop for Phase 5
+   review. [AWS provider association rollback](https://github.com/hashicorp/terraform-provider-aws/blob/v6.75.0/internal/service/ec2/vpc_network_acl_association.go)
 
 ## Remaining integration
 
-Shuffle callbacks, MISP, Velociraptor and live memory capture are outside this
-pilot's automated workflow. A case notification and containment still need
-live verification. The case bridge and readiness checker leave isolation to
-the operator.
+The tested local pilot links a real Wazuh alert to an IRIS case and checks
+evidence acquired by an operator, including memory collected with the
+Velociraptor offline collector. Shuffle callbacks, MISP enrichment,
+managed Velociraptor orchestration and case notifications still need
+integration and live testing. The case bridge and readiness checker
+leave containment and its rollback under the owner's control.

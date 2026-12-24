@@ -17,14 +17,22 @@ is running locally.
   snapshot `snap-00b6315826430ac23` completed, the evidence gate passed,
   and its AWS metadata has its own vault receipt. The
   [case handoff](phase-5.md#resume-case-2) lists the original evidence
-  and verification command. Containment remains open and requires a
-  separate owner decision. `u3` retains its original security group.
+  and verification command. The refresh reverified the evidence gate,
+  snapshot metadata vault versions, and the IRIS link to the exact Wazuh
+  document. Neither acquisition was repeated.
+- The [containment check](phase-5.md#case-2-containment-and-rollback) has
+  a verified private SSM and HTTP keep-alive baseline. The encrypted
+  preview adds a users-subnet ACL and association with exceptions for
+  private SSM and its DNS dependency. The owner decision is pending.
+  No containment or rollback has been applied, and `u3` retains its
+  original security group and the subnet's default ACL.
 - [Phase 6 capacity](phase-6.md) has been checked. The Kubernetes
   deployment remains gated on Phase 5 review and the saved-plan approval.
 - The canonical egress-off Phase 4 inputs still return a no-change plan.
-  The seven core and NIDS instances were running and both spare Linux
-  clients were stopped at the latest inventory. No AWS compute was
-  added for the case pilot.
+  STS matched the private account input. Seven private instances were
+  running at 14 of 16 Paris Standard On-Demand vCPUs and both spare
+  Linux clients were stopped. The Free plan was active with $114.22 in
+  remaining credits. No AWS compute was added for the case pilot.
 
 ## Phase 4 evidence
 
@@ -39,8 +47,8 @@ is running locally.
 - Access logging is configured and the destination is private. Delivery
   was verified during the next session with a vault configuration GET.
 - The optional forensic host is disabled. Its stopped-state plan passed a
-  mocked test. Volatility 3 help ran locally. The full forensic stack, real
-  evidence capture, and evidence-first case integration remain open.
+  mocked test. Volatility 3 help ran locally. The full forensic stack
+  remains open. The later Phase 5 checkpoint covers real case evidence.
 - Phase 4 verification details, the plan hash, and the custody procedure
   are in the [evidence runbook](phase-4.md). Seven lab instances were still
   running at verification. No new instance started in Phase 4.
@@ -154,7 +162,9 @@ pilot; the rest of phase 2 remains open.
 - The full fleet needs more than the current 16-vCPU Standard On-Demand quota. Check eligible instance families and remaining credits before the next deployment.
 - About $37.15/month with the firewall running continuously, or $19.92/month stopped, before credits, metered usage and tax. The nightly schedule is enabled for 22:00 Africa/Casablanca.
 - Live inter-subnet traffic, temporary egress, and the scheduled stop have been observed. Budget delivery, OIDC and remaining scanner checks are pending.
-- Before applying or destroying infrastructure, save the encrypted plan, summarize changes and cost, and use the exact checked file under the owner’s standing deployment authorization. Keep the incident response human approval barrier.
+- Before applying or destroying infrastructure, save the encrypted plan,
+  summarize the changes and cost, and wait for the owner's approval of
+  that exact file. Keep the incident response human approval barrier.
 
 For the workstation and planning handoff, see [phase 0](phase-0.md) and the [architecture](architecture.md).
 

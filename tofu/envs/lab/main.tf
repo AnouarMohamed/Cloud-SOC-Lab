@@ -61,6 +61,17 @@ variable "lab_egress" {
   type    = bool
   default = false
 }
+
+variable "u3_containment_instance_id" {
+  description = "Instance ID from a separate owner-approved u3 containment decision."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.u3_containment_instance_id == null || can(regex("^i-[0-9a-f]{17}$", var.u3_containment_instance_id))
+    error_message = "Supply a valid EC2 instance ID or leave containment disabled."
+  }
+}
 variable "firewall_instance_type" {
   type    = string
   default = "t3.medium"
@@ -198,11 +209,12 @@ data "aws_ami" "windows" {
 }
 
 module "network" {
-  enable_firewall_staging = var.enable_phase3_nids
-  source                  = "../../modules/network"
-  region                  = var.region
-  az                      = var.az
-  lab_egress              = var.lab_egress
+  enable_firewall_staging    = var.enable_phase3_nids
+  source                     = "../../modules/network"
+  region                     = var.region
+  az                         = var.az
+  lab_egress                 = var.lab_egress
+  u3_containment_instance_id = var.u3_containment_instance_id
 }
 
 module "compute" {
