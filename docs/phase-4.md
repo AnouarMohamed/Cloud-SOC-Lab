@@ -83,7 +83,8 @@ download matched the original bytes. The receipt is
 and verified via the S3 API.
 S3 denied deletion of the retained test version and denied an attempt to
 override KMS with SSE-S3. All four public-access controls were enabled.
-No delivered access log object was visible at the time of the check.
+An access log object arrived during the next session. Inspection confirmed it
+recorded `REST.GET.OBJECT_LOCK_CONFIGURATION` for the vault.
 The final OpenTofu refresh returned no changes and all seven tests passed.
 
 Full forensic tool deployment, live memory acquisition and automatic

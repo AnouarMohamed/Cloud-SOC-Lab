@@ -1,9 +1,26 @@
 # Progress / session handoff
 
 Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
-and Phase 4 evidence vault are deployed in Paris.
+and Phase 4 evidence vault are deployed in Paris. The Phase 5 case pilot
+is running locally.
 
-## Current handoff: Phase 4 evidence
+## Current handoff: Phase 5 case review
+
+- Loopback-only DFIR-IRIS is healthy. The [case runbook](phase-5.md) covers
+  the pinned deployment, private TLS, and approval and evidence procedure.
+- IRIS case 2 is linked to alert 1 and the real indexed Wazuh alert for
+  rule 100110. A replay checked the live link and returned the existing
+  pending case. No additional case was created.
+- The read-only evidence gate failed closed without approval, memory
+  receipt and snapshot inputs. The owner still needs to select the
+  affected instance and record an explicit decision in IRIS. Real
+  acquisition, evidence verification and containment remain open.
+- The canonical egress-off Phase 4 inputs still return a no-change plan.
+  The seven core and NIDS instances were running and both spare Linux
+  clients were stopped at the latest inventory. No AWS compute was
+  added for the case pilot.
+
+## Phase 4 evidence
 
 - Use `.local/phase-4-evidence/lab.tfvars.json` as the canonical input. It
   retains the previous cohort, mirroring and egress-off setting. The vault
@@ -13,8 +30,8 @@ and Phase 4 evidence vault are deployed in Paris.
   had SHA-256, version IDs, KMS encryption and governance retention. The
   versioned file downloaded byte-for-byte. S3 denied deletion while retained
   and denied an explicit SSE-S3 override.
-- Access logging is configured and the destination is private. No delivered
-  access log object was visible during the initial check.
+- Access logging is configured and the destination is private. Delivery
+  was verified during the next session with a vault configuration GET.
 - The optional forensic host is disabled. Its stopped-state plan passed a
   mocked test. Volatility 3 help ran locally. The full forensic stack, real
   evidence capture, and evidence-first case integration remain open.

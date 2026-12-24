@@ -1,0 +1,6 @@
+{
+  "SECUCORP_IRIS_DB_IMAGE": "ghcr.io/dfir-iris/iriswebapp_db@sha256:081ad194332887ca584a9240e8e9dea94129a235e8b38ff42c1938358be432f5",
+  "SECUCORP_IRIS_APP_IMAGE": "ghcr.io/dfir-iris/iriswebapp_app@sha256:d7d23026bdde593278075821d3abc8649fe28d618d5784cc9875bd7a3d05699b",
+  "SECUCORP_IRIS_NGINX_IMAGE": "ghcr.io/dfir-iris/iriswebapp_nginx@sha256:887b1eb8ceae5b1e1483a4a7601d79a6b070e314db5772a617e0a9190c556644",
+  "SECUCORP_IRIS_BROKER_IMAGE": "docker.io/library/rabbitmq@sha256:606d8c0d6b3c18d1da9afc53bc7cdb2a8d5486df91b5a9830e9e07626c9ae281"
+}

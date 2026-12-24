@@ -1,0 +1,40 @@
+services:
+  rabbitmq:
+    image: ${SECUCORP_IRIS_BROKER_IMAGE:?Missing pinned broker image}
+    environment:
+      RABBITMQ_DEFAULT_USER: secucorp_iris
+      RABBITMQ_DEFAULT_PASS: ${SECUCORP_IRIS_BROKER_PASSWORD:?Missing broker password}
+  db:
+    image: ${SECUCORP_IRIS_DB_IMAGE:?Missing pinned database image}
+  app:
+    image: ${SECUCORP_IRIS_APP_IMAGE:?Missing pinned app image}
+    logging:
+      driver: none
+    volumes: !override
+      - ./certificates/rootCA/irisRootCACert.pem:/etc/irisRootCACert.pem:ro,z
+      - iris-downloads:/home/iris/downloads
+      - user_templates:/home/iris/user_templates
+      - server_data:/home/iris/server_data
+  worker:
+    image: ${SECUCORP_IRIS_APP_IMAGE:?Missing pinned app image}
+    logging:
+      driver: none
+    volumes: !override
+      - ./certificates/rootCA/irisRootCACert.pem:/etc/irisRootCACert.pem:ro,z
+      - iris-downloads:/home/iris/downloads
+      - user_templates:/home/iris/user_templates
+      - server_data:/home/iris/server_data
+  nginx:
+    image: ${SECUCORP_IRIS_NGINX_IMAGE:?Missing pinned nginx image}
+    environment:
+      IRIS_UPSTREAM_SERVER: iriswebapp_app
+    volumes: !override
+      - ./certificates/web_certificates/secucorp-local.pem:/www/certs/secucorp-local.pem:ro,Z
+      - ./certificates/web_certificates/secucorp-local-key.pem:/www/certs/secucorp-local-key.pem:ro,Z
+    ports: !override
+      - "127.0.0.1:18445:443"
+networks:
+  iris_backend:
+    internal: true
+  iris_frontend:
+    internal: false

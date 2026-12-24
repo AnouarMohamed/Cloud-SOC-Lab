@@ -56,6 +56,7 @@ def main():
     parser.add_argument("--case-id", required=True)
     parser.add_argument("--source", required=True, help="Evidence source or asset reference")
     parser.add_argument("--method", required=True, help="Acquisition tool, version and method")
+    parser.add_argument("--kind", choices=("artifact", "memory", "disk-export"), default="artifact")
     parser.add_argument("--acquired-utc", required=True, help="Acquisition timestamp ending in Z")
     parser.add_argument("--region", default="eu-west-3")
     args = parser.parse_args()
@@ -92,6 +93,7 @@ def main():
         "acquired_utc": args.acquired_utc,
         "source": args.source,
         "acquisition_method": args.method,
+        "artifact_kind": args.kind,
         "artifact_filename": args.artifact.name,
         "vault_operator_arn": caller["Arn"],
         "artifact": artifact,
