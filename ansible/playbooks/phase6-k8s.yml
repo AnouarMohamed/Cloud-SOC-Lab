@@ -1,0 +1,246 @@
+---
+- name: Configure the private single-node Kubernetes pilot
+  hosts: phase6_k8s
+  become: true
+  gather_facts: false
+  vars:
+    artifacts: "{{ lookup('ansible.builtin.env', 'SECUCORP_K8S_ARTIFACTS', default=undef()) }}"
+    offline_deb_source: "{{ lookup('ansible.builtin.env', 'SECUCORP_LINUX_DEB_DIR', default=undef()) }}"
+    offline_deb_stage: /root/secucorp-k3s/debs
+    offline_debs:
+      auditd_3.1.2-2.1ubuntu0.1_amd64.deb: abed10451c271b7b4bae73c603ec2739a806cabd04d5499e2bbe98f46ed92c05
+      libauparse0t64_3.1.2-2.1ubuntu0.1_amd64.deb: 05f4279ab26a289a7d12bfc8edba25d031b97d623dcbf34509b52272a23bd2ae
+      wazuh-agent_4.14.12-1_amd64.deb: 10400dd31d93939bf2720bf4d93db5818d067b23dc6cbe90d936b414ab020f6b
+    k3s_artifacts:
+      - name: k3s
+        path: /usr/local/bin/k3s
+        mode: "0755"
+        sha256: 6f549a6b19f92a3626de9490ac63ae5286504e42de05aca58de85a7d95ac0ae8
+      - name: k3s-airgap-images-amd64.tar.zst
+        path: /var/lib/rancher/k3s/agent/images/k3s-airgap-images-amd64.tar.zst
+        mode: "0600"
+        sha256: f4d8b877350eac327e5851826317efc9e884339d558bc842d28a112f4230b3e6
+    workload_image: docker.io/nginxinc/nginx-unprivileged
+    workload_tag: "1.30.6-alpine"
+    workload_digest: sha256:e2a8fca8aa356d66159aaf8a877a9c126773635adf210503eefaaeaffeed6ad7
+  tasks:
+    - name: Confirm the selected host is the intended Kubernetes node
+      ansible.builtin.assert:
+        that:
+          - ec2_tags.Name == 'k3s'
+          - private_ip_address == '172.16.20.20'
+
+    - name: Wait for Ubuntu initialization
+      ansible.builtin.command: cloud-init status --wait
+      changed_when: false
+
+    - name: Create protected Kubernetes directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+      loop:
+        - /root/secucorp-k3s
+        - /etc/rancher/k3s
+        - /var/lib/rancher/k3s/agent/images
+        - /var/log/secucorp-k3s
+
+    - name: Copy the pinned K3s binary and air-gap bundle over SSM
+      ansible.builtin.copy:
+        src: "{{ artifacts }}/{{ item.name }}"
+        dest: "{{ item.path }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      register: k3s_copy
+      loop: "{{ k3s_artifacts }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Check the staged K3s SHA-256 digests
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        checksum_algorithm: sha256
+      register: k3s_checks
+      loop: "{{ k3s_artifacts }}"
+      loop_control:
+        label: "{{ item.name }}"
+
+    - name: Require matching upstream K3s digests
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.sha256
+        quiet: true
+      loop: "{{ k3s_checks.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Install the metadata firewall rules
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/metadata.nft
+        owner: root
+        group: root
+        mode: "0600"
+        validate: /usr/sbin/nft -c -f %s
+        content: |
+          table inet secucorp_k3s_metadata {
+            chain forward {
+              type filter hook forward priority -10; policy accept;
+              ip daddr 169.254.169.254 counter drop
+              ip6 daddr fd00:ec2::254 counter drop
+            }
+          }
+      register: k3s_metadata_rules
+
+    - name: Install the systemd metadata firewall unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/secucorp-k3s-metadata.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=Drop forwarded instance metadata traffic
+          After=nftables.service
+          Before=k3s.service
+          [Service]
+          Type=oneshot
+          RemainAfterExit=yes
+          ExecStart=/usr/sbin/nft -f /etc/rancher/k3s/metadata.nft
+          ExecStop=/usr/sbin/nft delete table inet secucorp_k3s_metadata
+      register: k3s_metadata_unit
+
+    - name: Install the Kubernetes audit policy
+      ansible.builtin.copy:
+        src: phase6-audit-policy.yml
+        dest: /etc/rancher/k3s/audit-policy.yml
+        owner: root
+        group: root
+        mode: "0600"
+      register: k3s_audit_policy
+
+    - name: Configure the private K3s server
+      ansible.builtin.copy:
+        dest: /etc/rancher/k3s/config.yaml
+        owner: root
+        group: root
+        mode: "0600"
+        content: |
+          node-ip: 172.16.20.20
+          write-kubeconfig-mode: "0600"
+          secrets-encryption: true
+          prefer-bundled-bin: true
+          disable: [servicelb, traefik, metrics-server, local-storage]
+          kubelet-arg:
+            - read-only-port=0
+          kube-apiserver-arg:
+            - anonymous-auth=false
+            - audit-policy-file=/etc/rancher/k3s/audit-policy.yml
+            - audit-log-path=/var/log/secucorp-k3s/audit.json
+            - audit-log-maxage=3
+            - audit-log-maxbackup=3
+            - audit-log-maxsize=20
+      register: k3s_config
+
+    - name: Install the K3s systemd unit
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/k3s.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=K3s private Kubernetes server
+          Wants=network-online.target
+          Requires=secucorp-k3s-metadata.service
+          After=network-online.target secucorp-k3s-metadata.service
+          [Service]
+          Type=notify
+          ExecStart=/usr/local/bin/k3s server
+          Delegate=yes
+          KillMode=process
+          Restart=on-failure
+          RestartSec=5
+          TimeoutStartSec=300
+          LimitNOFILE=1048576
+          LimitNPROC=infinity
+          LimitCORE=0
+          [Install]
+          WantedBy=multi-user.target
+      register: k3s_unit
+
+    - name: Load the metadata firewall before starting Kubernetes
+      ansible.builtin.systemd_service:
+        name: secucorp-k3s-metadata
+        daemon_reload: true
+        state: "{{ 'restarted' if k3s_metadata_rules.changed or k3s_metadata_unit.changed else 'started' }}"
+
+    - name: Start Kubernetes using the verified air-gap bundle
+      ansible.builtin.systemd_service:
+        name: k3s
+        enabled: true
+        state: "{{ 'restarted' if k3s_copy.changed or k3s_config.changed or k3s_audit_policy.changed or k3s_unit.changed else 'started' }}"
+
+    - name: Wait for the authenticated local API
+      ansible.builtin.command: /usr/local/bin/k3s kubectl get --raw=/readyz
+      register: k3s_ready
+      until: k3s_ready.rc == 0 and k3s_ready.stdout == 'ok'
+      retries: 24
+      delay: 5
+      changed_when: false
+
+    - name: Install the pinned Wazuh and audit packages offline
+      ansible.builtin.import_tasks: tasks/install-pinned-debs.yml
+
+    - name: Enroll the node and collect Kubernetes audit JSON in Wazuh
+      ansible.builtin.include_role:
+        name: pilot_agent
+      vars:
+        pilot_agent_name: secucorp-k3s
+        pilot_agent_dmz_telemetry: false
+        pilot_agent_install_packages: false
+        pilot_agent_k8s_audit: true
+
+    - name: Stage the workload OCI archive
+      ansible.builtin.copy:
+        src: "{{ artifacts }}/health-nginx.oci.tar"
+        dest: /root/secucorp-k3s/health-nginx.oci.tar
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Load and verify the immutable workload image
+      ansible.builtin.shell: |
+        set -eu
+        pinned='{{ workload_image }}@{{ workload_digest }}'
+        tagged='{{ workload_image }}:{{ workload_tag }}'
+        if /usr/local/bin/k3s ctr images ls "name==$pinned" |
+          awk -v digest='{{ workload_digest }}' '$3 == digest {found=1} END {exit !found}'; then
+          exit 0
+        fi
+        /usr/local/bin/k3s ctr images import --digests /root/secucorp-k3s/health-nginx.oci.tar
+        /usr/local/bin/k3s ctr images ls "name==$tagged" |
+          awk -v digest='{{ workload_digest }}' '$3 == digest {found=1} END {exit !found}'
+        /usr/local/bin/k3s ctr images ls -q "name==$pinned" | grep -Fx "$pinned" >/dev/null ||
+          /usr/local/bin/k3s ctr images tag "$tagged" "$pinned"
+        printf '%s\n' 'Loaded pinned workload image'
+      register: k3s_workload_image
+      changed_when: "'Loaded pinned workload image' in k3s_workload_image.stdout"
+
+    - name: Copy the private workload manifests
+      ansible.builtin.copy:
+        src: phase6-workload.yml
+        dest: /root/secucorp-k3s/workload.yml
+        owner: root
+        group: root
+        mode: "0600"
+
+    - name: Apply the workload manifests through the local API
+      ansible.builtin.command: /usr/local/bin/k3s kubectl apply -f /root/secucorp-k3s/workload.yml
+      register: k3s_workload
+      changed_when: "(' created' in k3s_workload.stdout) or (' configured' in k3s_workload.stdout)"
+
+    - name: Wait for the restricted workload deployment
+      ansible.builtin.command: /usr/local/bin/k3s kubectl rollout status -n secucorp-k8s deployment/health --timeout=120s
+      changed_when: false

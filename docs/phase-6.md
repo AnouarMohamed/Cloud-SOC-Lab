@@ -1,8 +1,9 @@
-# Phase 6 Kubernetes preflight
+# Phase 6 private Kubernetes pilot
 
-Phase 5 case 2 has verified memory and disk evidence. Live containment
-and the remaining response integration are still open. Keep the
-Kubernetes deployment gated until the owner reviews the Phase 5 outcome.
+The Phase 5 handoff review accepted the verified Wazuh-to-IRIS link and
+case evidence as the completed pilot. The owner chose to keep `u3`
+connected and delegated the review before moving on. Live containment,
+rollback and the remaining SOAR integration are still open.
 
 ## Free-plan capacity
 
@@ -12,7 +13,7 @@ Seven lab hosts were running on 14 vCPUs. The two Linux spare hosts
 `u1` and `u2` were stopped. The account, credits, quota and inventory
 were checked again during the Phase 5 case handoff. AWS also confirmed
 the `m7i-flex.large` offering in the lab's availability zone. Repeat
-these checks after Phase 5 review before preparing a Kubernetes plan.
+these checks before starting or expanding the Kubernetes session.
 
 The planned `t3.large` is ineligible for this Free plan. The available
 `m7i-flex.large` candidate has two vCPUs and 8 GiB of RAM and is Free
@@ -25,19 +26,121 @@ sessions are metered while provisioned.
 [AWS Traffic Mirroring quotas](https://docs.aws.amazon.com/vpc/latest/mirroring/traffic-mirroring-quotas.html) ·
 [AWS Traffic Mirroring billing](https://docs.aws.amazon.com/vpc/latest/mirroring/what-is-traffic-mirroring.html)
 
-## First deployment check
+## Approved initial deployment
 
-Use a single private node at `172.16.20.20` behind an opt-in
-`enable_k8s` input. Keep SSM access, IMDSv2, encrypted EBS, and internet
-egress off. Stage pinned packages and images before deployment. Verify
-that an ordinary pod cannot reach EC2 metadata, API audit entries and
-Falco alerts arrive in the existing Wazuh deployment, and the node stays
-within its memory and CPU budget. Stage Argo CD, Kyverno and Trivy
-individually and measure before running them together. K3s baseline
-requirements cover the server itself and are not a capacity test for
-the combined workload.
+The owner approved encrypted plan SHA-256
+`ed832d3eccba480a18f58f6ef6db4a7c327c92b4150d3fe142cda85fb4864d42`.
+OpenTofu applied the saved file with **6 additions, 2 updates, and 0
+destroys**. The plan added a private `m7i-flex.large` named `k3s`, its
+security group, four private connectivity rules, and the encrypted
+24 GiB gp3 root disk on the instance. The existing nightly stop policy
+and schedule target gained the new instance. The node uses IMDSv2
+with hop limit 1. Its security group allows no inbound traffic and
+limits outbound connections to the existing SSM, S3 and Wazuh paths.
+
+Use `.local/phase-6/lab.tfvars.json` as the canonical egress-off input
+for the deployed lab. It adds only `enable_k8s=true` to the Phase 4
+inputs. The saved file is under `.local/phase-6/node-plan-1Ql5LN`.
+The deployment used the static variables from those private inputs to
+decrypt the saved plan. Keep the plan and logs in ignored storage.
+
+The AWS Paris list price is **$0.11172 per running hour** plus
+**$2.23 per month** for the 24 GiB gp3 disk before credits, requests
+and transferred data. The four existing mirror sessions were kept
+for this stage. The eight-host cohort uses the full 16-vCPU quota.
+Keep `u1` and `u2` stopped during a combined session. General
+`make start` omits `k3s`. Use an explicit host selection for later
+Kubernetes sessions and check the running roster first.
+[AWS regional price list](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonEC2/current/eu-west-3/index.json)
+
+## Offline software and workload
+
+The initial stage uses K3s `v1.36.8+k3s1` with its matching amd64
+air-gap bundle, Wazuh agent `4.14.12`, and NGINX Unprivileged
+`1.30.6-alpine` pinned to its amd64 manifest digest. The operator
+stages the binary, image archive, and pinned DEBs through the private
+SSM transfer path. The playbook checks the K3s hashes on the node
+before starting K3s and checks the workload image digest before
+using the manifest. [K3s release](https://github.com/k3s-io/k3s/releases/tag/v1.36.8%2Bk3s1) ·
+[K3s air-gap install](https://docs.k3s.io/installation/airgap) ·
+[NGINX Unprivileged](https://github.com/nginx/docker-nginx-unprivileged)
+
+The workload enforces the Restricted Pod Security Standard, uses a
+non-root container with a read-only root filesystem, and denies
+namespace ingress and egress by default. Its service is ClusterIP.
+Use an SSM connection and a local Kubernetes port forward for
+verification. The node drops forwarded traffic to EC2 metadata
+addresses. K3s rotates API audit logs and captures metadata for the
+pilot namespace without recording request bodies. The Wazuh agent
+collects the JSON audit log.
+[K3s hardening guide](https://docs.k3s.io/security/hardening-guide) ·
+[Kubernetes Pod Security Admission](https://kubernetes.io/docs/concepts/security/pod-security-admission/)
+
+From the repository root, with the pinned Ansible runtime and
+verified artifacts staged locally:
+
+```bash
+export PATH="$PWD/.local/bin:$PATH"
+export ANSIBLE_COLLECTIONS_PATH="$PWD/.local/collections"
+export LAB_ACCOUNT_ID="$(jq -er .account_id .local/phase-6/lab.tfvars.json)"
+export SECUCORP_TRANSFER_BUCKET="secucorp-transfer-$LAB_ACCOUNT_ID-eu-west-3"
+export SECUCORP_K8S_ARTIFACTS="$PWD/.local/phase-6/artifacts"
+export SECUCORP_LINUX_DEB_DIR="$PWD/.local/phase-2-linux/packages"
+(cd ansible && ../.local/ansible-runtime/bin/ansible-playbook playbooks/phase6-k8s.yml)
+scripts/check-k8s
+```
+
+The verifier checks private HTTP, blocks access to metadata from an
+ordinary pod, and submits an ordinary namespace pod manifest in
+server-side dry run. It expects Restricted admission to reject the
+manifest and matches its exact API audit ID in the Wazuh archive.
+It also prints node memory, disk and load observations.
+
+## Verified on 2026-12-24
+
+Ansible completed with the staged artifacts and internet egress off.
+The local K3s API and node were ready, CoreDNS had one ready replica,
+and K3s reported secrets encryption enabled. The live workload returned
+HTTP 200 through the loopback forward. The ordinary workload pod
+could not open a TCP connection to EC2 metadata. Restricted admission
+returned HTTP 403 for the server-side dry run. Wazuh archived the
+matching `ResponseComplete` audit event from `secucorp-k3s`.
+
+During that check, the node had 6,817 MiB of 7,776 MiB RAM available,
+19,753 MiB of disk available, and a one-minute load average of 0.43.
+These are observations for one workload with the initial services.
+A refreshed plan returned no changes. Live EC2 checks confirmed
+the encrypted disk, IMDSv2 settings, private inventory, and lack of
+node security group ingress. The schedule target included the node.
+
+Falco, Argo CD, Kyverno, Trivy and Kubernetes Traffic Mirroring are
+separate stages. Measure the existing workload before adding any of
+these services. Record audit ingestion, detection alerts, and
+capacity observations independently.
 [K3s requirements](https://docs.k3s.io/installation/requirements) ·
 [K3s resource profiling](https://docs.k3s.io/reference/resource-profiling)
 
-No Kubernetes node or mirror session has been created. Any deployment
-requires review of the encrypted plan and its incremental cost.
+## Recording checklist for the verified workflow
+
+1. Set `LAB_ACCOUNT_ID` from the private Phase 6 inputs off camera.
+   Show the Free plan status and the private host roster with
+   account and instance IDs out of frame. Show `u1` and `u2` stopped.
+2. In the local IRIS pilot, show case 2 linked to the Wazuh rule
+   100110 alert. Use the case summary to describe the verified
+   memory and disk evidence. Keep raw evidence and receipts off
+   screen. State that the owner kept `u3` connected.
+3. Run `scripts/check-k8s` on camera. Show the Ready node, private
+   HTTP 200, and the blocked metadata connection.
+4. Keep recording through the Restricted policy rejection and
+   the Wazuh archive match for the same API audit event.
+5. End on the memory, disk and load observations and describe them
+   as the initial single-workload baseline.
+
+Voice-over
+
+> The local IRIS case links to a real Wazuh alert. The evidence gate
+> verified the memory archive and disk snapshot, and the owner kept
+> the workstation connected. On the private Kubernetes node, the
+> health endpoint responds through SSM. The pod cannot reach instance
+> metadata. Restricted admission rejects a dry-run request, and Wazuh
+> archives the matching audit event.

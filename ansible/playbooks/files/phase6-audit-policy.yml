@@ -1,0 +1,21 @@
+apiVersion: audit.k8s.io/v1
+kind: Policy
+omitStages:
+  - RequestReceived
+rules:
+  - level: Metadata
+    namespaces:
+      - secucorp-k8s
+    resources:
+      - group: ""
+        resources: [pods, pods/exec, pods/portforward, services, configmaps]
+      - group: apps
+        resources: [deployments]
+      - group: networking.k8s.io
+        resources: [networkpolicies]
+  - level: Metadata
+    verbs: [create, update, patch, delete]
+    resources:
+      - group: ""
+        resources: [namespaces]
+  - level: None

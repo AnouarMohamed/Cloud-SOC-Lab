@@ -11,6 +11,8 @@ floating tag or guessed checksum. Recheck security advisories at each phase.
 | SSM plugin | 1.2.835.0 | https://github.com/aws/session-manager-plugin/releases/tag/1.2.835.0 |
 | Ansible amazon.aws | 12.1.0 | https://docs.ansible.com/projects/ansible/latest/collections/amazon/aws/aws_ssm_connection.html |
 | Wazuh | 4.14.12; manager/indexer/dashboard/agents compatible 4.14 line, no 5.0 prereleases | https://documentation.wazuh.com/current/release-notes/index.html |
+| K3s | v1.36.8+k3s1; amd64 binary and matching air-gap archive checked against the official release | https://github.com/k3s-io/k3s/releases/tag/v1.36.8%2Bk3s1 |
+| Phase 6 workload | NGINX Unprivileged 1.30.6-alpine; Linux amd64 manifest digest pinned in the workload | https://github.com/nginx/docker-nginx-unprivileged |
 | ATT&CK | v19, archive minor version and STIX digest when rules are implemented | https://attack.mitre.org/resources/updates/updates-april-2026/ |
 | Ubuntu | Server 24.04 amd64, resolved regional AMI pinned after authenticated lookup | https://ubuntu.com/aws/docs/aws-how-to/instances/find-ubuntu-images/ |
 | Windows | Server 2022 full base, resolved regional AMI pinned after authenticated lookup | https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/finding-an-ami-parameter-store.html |
@@ -45,7 +47,8 @@ Pending exact pins, required before implementation:
   Chainsaw, Sleuth Kit, Autopsy and memory acquisition tool/driver.
 - Phase 5: Shuffle, DFIR-IRIS, MISP, Velociraptor and dependencies, Grafana,
   Prometheus. Pin complete Compose stacks including databases/search engines.
-- Phase 6: k3s, Argo CD, Kyverno, Trivy Operator, Falco, CNI and all charts/images.
+- Phase 6 follow-up: Argo CD, Kyverno, Trivy Operator, Falco and their
+  charts/images. The initial K3s air-gap bundle pins the bundled CNI.
 - Phase 7: Playwright and bundled browser revision.
 
 Unresolved pins are explicit phase-entry blockers, not permission to use latest.

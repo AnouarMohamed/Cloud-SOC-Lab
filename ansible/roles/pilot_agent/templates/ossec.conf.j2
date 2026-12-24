@@ -36,6 +36,12 @@
     <location>/var/log/secucorp-zeek/conn.log</location>
   </localfile>
 {% endif %}
+{% if pilot_agent_k8s_audit | default(false) %}
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/secucorp-k3s/audit.json</location>
+  </localfile>
+{% endif %}
   <localfile>
     <log_format>audit</log_format>
     <location>/var/log/audit/audit.log</location>

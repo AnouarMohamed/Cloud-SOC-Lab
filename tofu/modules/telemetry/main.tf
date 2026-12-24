@@ -31,6 +31,14 @@ variable "forensic_instance_type" {
   type    = string
   default = "m7i-flex.large"
 }
+variable "enable_k8s" {
+  type    = bool
+  default = false
+}
+variable "ssm_endpoint_sg_id" {
+  type    = string
+  default = null
+}
 
 locals {
   linux_networks = {
@@ -60,6 +68,9 @@ locals {
   forensic_hosts = var.enable_forensic_host ? {
     forensic = { subnet = "forensic", ip = "172.16.50.10", type = var.forensic_instance_type, gib = 30, role = "phase4_forensic", ami = var.ami_id }
   } : {}
+  kubernetes_hosts = var.enable_k8s ? {
+    k3s = { subnet = "dmz", ip = "172.16.20.20", type = "m7i-flex.large", gib = 24, role = "phase6_k8s", ami = var.ami_id }
+  } : {}
   hosts = merge({
     siem = { subnet = "security", ip = "172.16.40.20", type = "m7i-flex.large", gib = 50, role = "pilot_siem", ami = var.ami_id }
     s1   = { subnet = "dmz", ip = "172.16.20.10", type = "t3.small", gib = 12, role = "pilot_agent", ami = var.ami_id }
@@ -70,7 +81,7 @@ locals {
       role = "phase2_windows"
       ami  = var.windows_ami_id
     })
-  }, local.linux_hosts, local.nids_hosts, local.forensic_hosts)
+  }, local.linux_hosts, local.nids_hosts, local.forensic_hosts, local.kubernetes_hosts)
 
   mirror_source_names = toset(concat(
     ["s1"],
@@ -169,7 +180,7 @@ resource "aws_vpc_security_group_ingress_rule" "s1_http" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "lab" {
-  for_each          = local.hosts
+  for_each          = { for name, host in local.hosts : name => host if name != "k3s" }
   security_group_id = aws_security_group.host[each.key].id
   cidr_ipv4         = "172.16.0.0/16"
   ip_protocol       = "-1"
@@ -186,7 +197,7 @@ resource "aws_vpc_security_group_egress_rule" "s3" {
 
 resource "aws_vpc_security_group_egress_rule" "temporary_install" {
   for_each = var.lab_egress ? {
-    for pair in setproduct(keys(local.hosts), ["80", "443"]) :
+    for pair in setproduct([for name in keys(local.hosts) : name if name != "k3s"], ["80", "443"]) :
     join("/", pair) => { host = pair[0], port = tonumber(pair[1]) }
   } : {}
   security_group_id = aws_security_group.host[each.value.host].id
@@ -259,7 +270,7 @@ resource "aws_instance" "host" {
   }
   tags = {
     Name            = each.key
-    AutoStart       = each.key == "forensic" ? "false" : "true"
+    AutoStart       = contains(["forensic", "k3s"], each.key) ? "false" : "true"
     SecuCorpAnsible = each.value.role
   }
   depends_on = [aws_iam_role_policy.ssm]

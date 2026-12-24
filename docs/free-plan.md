@@ -90,3 +90,13 @@ baseline is about $36.43 per 730-hour month at Paris list prices before
 requests, data, and other account usage. Keep using the verified nightly
 stop as a fallback for instance hours. The S3 state, encrypted disks,
 and endpoints preserve the lab between sessions.
+
+## Kubernetes session
+
+The Phase 6 node adds two vCPUs and 24 GiB of encrypted gp3 to the
+seven-host core-plus-NIDS session. Keep `u1` and `u2` stopped while
+those eight hosts run. Use explicit `LAB_HOSTS` selections during this
+session. The ordinary start command omits `k3s` itself and can still
+select the two Linux spares. The nightly stop includes `k3s`. See the
+[Phase 6 runbook](phase-6.md) for the incremental compute and disk
+cost.

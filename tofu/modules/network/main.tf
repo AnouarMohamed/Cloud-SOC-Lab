@@ -161,4 +161,5 @@ output "firewall_eni_id" { value = aws_network_interface.firewall.id }
 output "vpc_id" { value = aws_vpc.lab.id }
 output "subnet_ids" { value = { for name, subnet in aws_subnet.lab : name => subnet.id } }
 output "s3_prefix_list_id" { value = aws_vpc_endpoint.s3.prefix_list_id }
+output "ssm_endpoint_sg_id" { value = aws_security_group.endpoint.id }
 output "firewall_eip_allocation_id" { value = one(aws_eip.firewall[*].id) }

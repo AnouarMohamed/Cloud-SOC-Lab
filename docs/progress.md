@@ -4,7 +4,28 @@ Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
 and Phase 4 evidence vault are deployed in Paris. The Phase 5 case pilot
 is running locally.
 
-## Current handoff: Phase 5 case review
+## Current handoff: Phase 6 Kubernetes pilot
+
+- The Phase 5 review accepted the verified case handoff and evidence.
+  The owner deferred containment. Live containment, rollback and the
+  remaining SOAR integration stay open.
+- The owner approved the encrypted Phase 6 node plan. The saved apply
+  added six resources and updated the two nightly-stop resources with
+  no deletion. The canonical egress-off inputs are
+  `.local/phase-6/lab.tfvars.json`. A refreshed plan with these inputs
+  returned no changes.
+- The staged `k3s` node uses the remaining two Paris vCPUs. Stay on the
+  active Free plan and keep `u1` and `u2` stopped during the combined
+  eight-host session. See the [Phase 6 runbook](phase-6.md) for the
+  approved plan, costs, offline setup and validation.
+- The private workload returned HTTP 200, could not reach EC2 metadata
+  from its pod, and produced a Restricted admission rejection in
+  server-side dry run. Wazuh archived the same API audit event from
+  `secucorp-k3s`. The live check recorded 6,817 MiB available memory and
+  a one-minute load average of 0.43. Falco and the other optional
+  Kubernetes services remain separate stages.
+
+## Phase 5 case review
 
 - Loopback-only DFIR-IRIS is healthy. The [case runbook](phase-5.md) covers
   the pinned deployment, private TLS, and approval and evidence procedure.
@@ -28,10 +49,8 @@ is running locally.
   before any containment apply.
   No containment or rollback has been applied, and `u3` retains its
   original security group and the subnet's default ACL.
-- [Phase 6 capacity](phase-6.md) has been checked. The Kubernetes
-  deployment remains gated on Phase 5 review and the saved-plan approval.
-- The canonical egress-off Phase 4 inputs still return a no-change plan.
-  STS matched the private account input. Seven private instances were
+- Before the Phase 6 deployment, the egress-off Phase 4 inputs returned
+  a no-change plan. STS matched the private account input. Seven private instances were
   running at 14 of 16 Paris Standard On-Demand vCPUs and both spare
   Linux clients were stopped. The Free plan was active with $114.22 in
   remaining credits. No AWS compute was added for the case pilot.

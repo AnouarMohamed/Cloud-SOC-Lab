@@ -253,6 +253,8 @@ module "telemetry" {
   nids_instance_type     = var.nids_instance_type
   enable_forensic_host   = var.enable_forensic_host
   forensic_instance_type = var.forensic_instance_type
+  enable_k8s             = var.enable_k8s
+  ssm_endpoint_sg_id     = module.network.ssm_endpoint_sg_id
 }
 
 module "mirroring" {
@@ -265,6 +267,16 @@ module "mirroring" {
 variable "enable_evidence_vault" {
   type    = bool
   default = false
+}
+
+variable "enable_k8s" {
+  description = "Provision the staged single-node private Kubernetes host."
+  type        = bool
+  default     = false
+  validation {
+    condition     = !var.enable_k8s || (var.enable_telemetry_pilot && !var.lab_egress)
+    error_message = "The Kubernetes host requires the telemetry deployment and internet egress off."
+  }
 }
 
 variable "enable_forensic_host" {
