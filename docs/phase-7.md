@@ -29,7 +29,7 @@ checks. Cold startup after a full shutdown remains untested.
 ## Silent recording checklist
 
 Use the [UTC capture index](evidence/screenshots/README.md) in order.
-The local PNG pack is under `docs/evidence/screenshots/pack/`.
+The [screenshot pack](evidence/screenshots/pack/) contains all ten reviewed PNGs.
 
 1. Show the active Free plan, eight running hosts, two stopped spares and
    16 of 16 projected Paris vCPUs.
