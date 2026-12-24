@@ -23,7 +23,9 @@ is running locally.
 - The [containment check](phase-5.md#case-2-containment-and-rollback) has
   a verified private SSM and HTTP keep-alive baseline. The encrypted
   preview adds a users-subnet ACL and association with exceptions for
-  private SSM and its DNS dependency. The owner decision is pending.
+  private SSM and its DNS dependency. The owner chose to keep `u3`
+  connected for now. Refresh the baseline and obtain a new decision
+  before any containment apply.
   No containment or rollback has been applied, and `u3` retains its
   original security group and the subnet's default ACL.
 - [Phase 6 capacity](phase-6.md) has been checked. The Kubernetes

@@ -184,8 +184,10 @@ through the local IRIS administrator account.
 
 ## Case 2 containment and rollback
 
-The next owner decision covers a temporary containment check for `u3`
-(`PC-USER`). EC2 reported it running privately on its original security
+On 2026-12-24, the owner chose to keep `u3` (`PC-USER`) connected for
+now. The encrypted containment preview was saved privately. Refresh the
+baseline and plan for any later containment decision. EC2 reported the
+workstation running privately on its original security
 group. A fresh SSM Run Command verified the domain secure channel,
 private HTTP to `s1`, one established Wazuh TCP connection, and private DNS
 and TCP 443 reachability for both SSM endpoints. A baseline keep-alive
