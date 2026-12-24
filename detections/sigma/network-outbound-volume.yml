@@ -1,0 +1,25 @@
+title: SecuCorp Outbound Flow Volume
+id: cc1221af-e079-4526-a44d-4eeb1667332c
+status: experimental
+description: Flags a completed Suricata flow sending at least one million bytes outside the lab.
+logsource:
+  product: suricata
+  category: network_connection
+detection:
+  outbound:
+    event_type: flow
+    src_ip|cidr: 172.16.0.0/16
+    flow.bytes_toserver|gte: 1000000
+  internal:
+    dest_ip|cidr: 172.16.0.0/16
+  condition: outbound and not internal
+falsepositives:
+  - Authorized dependency downloads during installation
+level: medium
+tags:
+  - attack.exfiltration
+  - attack.t1041
+custom:
+  wazuh_rule_ids: [100801]
+  indexer_query: 'rule.id:100801 AND timestamp:[now-15m TO now]'
+  expected_evidence: 'Suricata EVE flow record with the byte threshold and expected direction.'

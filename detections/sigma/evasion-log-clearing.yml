@@ -22,5 +22,5 @@ falsepositives:
 level: critical
 custom:
   wazuh_rule_ids: [100700]
-  indexer_query: 'rule.id:100700 AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:100700 AND timestamp:[now-15m TO now]'
   expected_evidence: 'Windows Event 1102 or 104 on srv-ad or u3.'

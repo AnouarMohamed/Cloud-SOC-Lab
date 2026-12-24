@@ -3,12 +3,12 @@ plugin: amazon.aws.aws_ec2
 regions: [eu-west-3]
 filters:
   tag:Project: SecuCorpCloudSOC
-  tag:SecuCorpAnsible: [pilot_siem, pilot_agent, phase2_windows, phase2_linux, phase3_nids]
   instance-state-name: running
 hostnames: [instance-id]
 compose:
   ansible_aws_ssm_instance_id: instance_id
 groups:
+  phase3_firewall: ec2_tags.Name == 'fw-nips'
   phase2_domain_controller: ec2_tags.Name == 'srv-ad'
   phase2_domain_member: ec2_tags.Name == 'u3'
   phase2_linux_dmz: ec2_tags.SecuCorpAnsible == 'phase2_linux' and private_ip_address.startswith('172.16.20.')

@@ -171,6 +171,17 @@
     <group>secucorp_web,webshell,</group>
   </rule>
 
+  <rule id="100602" level="7">
+    <if_sid>31108,31101,31100</if_sid>
+    <protocol type="pcre2">^(?:POST|PUT)$</protocol>
+    <url type="pcre2">(?i)(?:/uploads?(?:[/?]|$)|\.(?:php|phtml|phar)(?:[?]|$))</url>
+    <description>SecuCorp write request to a web upload or executable path.</description>
+    <mitre>
+      <id>T1105</id>
+    </mitre>
+    <group>secucorp_web,web_upload,</group>
+  </rule>
+
   <!-- 100700-100799: Log clearing (T1070.001, T1070.002) -->
   <rule id="100700" level="12">
     <if_sid>60103</if_sid>
@@ -192,6 +203,19 @@
       <id>T1041</id>
     </mitre>
     <group>secucorp_c2,reverse_connection,</group>
+  </rule>
+
+  <rule id="100801" level="8">
+    <decoded_as>json</decoded_as>
+    <field name="event_type">^flow$</field>
+    <field name="src_ip" type="pcre2">^172\.16\.</field>
+    <field name="dest_ip" type="pcre2" negate="yes">^172\.16\.</field>
+    <field name="flow.bytes_toserver" type="pcre2">^[1-9][0-9]{6,}$</field>
+    <description>SecuCorp outbound flow sent at least 1 MB outside the lab CIDR.</description>
+    <mitre>
+      <id>T1041</id>
+    </mitre>
+    <group>secucorp_network,outbound_volume,</group>
   </rule>
 
 </group>

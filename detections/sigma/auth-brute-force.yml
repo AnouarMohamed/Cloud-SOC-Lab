@@ -25,5 +25,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100200, 100201, 100210, 100211]
-  indexer_query: 'rule.id:(100200 OR 100201 OR 100210 OR 100211) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100200 OR 100201 OR 100210 OR 100211) AND timestamp:[now-15m TO now]'
   expected_evidence: 'Burst of failed auth events followed by optional 100201/100211 success alert.'

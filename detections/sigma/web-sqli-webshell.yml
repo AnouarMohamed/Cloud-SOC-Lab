@@ -29,5 +29,5 @@ falsepositives:
 level: critical
 custom:
   wazuh_rule_ids: [100600, 100601]
-  indexer_query: 'rule.id:(100600 OR 100601) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100600 OR 100601) AND timestamp:[now-15m TO now]'
   expected_evidence: 'Nginx access log entry on s1 with matching URI/query.'

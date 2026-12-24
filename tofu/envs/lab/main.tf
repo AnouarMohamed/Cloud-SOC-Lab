@@ -198,10 +198,11 @@ data "aws_ami" "windows" {
 }
 
 module "network" {
-  source     = "../../modules/network"
-  region     = var.region
-  az         = var.az
-  lab_egress = var.lab_egress
+  enable_firewall_staging = var.enable_phase3_nids
+  source                  = "../../modules/network"
+  region                  = var.region
+  az                      = var.az
+  lab_egress              = var.lab_egress
 }
 
 module "compute" {

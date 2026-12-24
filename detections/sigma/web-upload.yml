@@ -1,0 +1,24 @@
+title: SecuCorp Web Upload or Executable Path Write
+id: 4db754ac-577e-47f0-a5f3-941b90c7adf5
+status: experimental
+description: Flags HTTP write requests to upload paths or server-side executable extensions.
+logsource:
+  category: webserver
+detection:
+  method:
+    cs-method:
+      - POST
+      - PUT
+  path:
+    cs-uri|re: '(?i)(?:/uploads?(?:[/?]|$)|\.(?:php|phtml|phar)(?:[?]|$))'
+  condition: method and path
+falsepositives:
+  - Authorized uploads and application writes
+level: medium
+tags:
+  - attack.command_and_control
+  - attack.t1105
+custom:
+  wazuh_rule_ids: [100602]
+  indexer_query: 'rule.id:100602 AND timestamp:[now-15m TO now]'
+  expected_evidence: 'Nginx access record with a POST or PUT to a matching path.'

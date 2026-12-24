@@ -24,5 +24,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100800]
-  indexer_query: 'rule.id:100800 AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:100800 AND timestamp:[now-15m TO now]'
   expected_evidence: 'Sysmon Event 3 with DestinationIp 172.16.66.10.'

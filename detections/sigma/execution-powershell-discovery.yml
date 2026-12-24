@@ -39,5 +39,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100400, 100401]
-  indexer_query: 'rule.id:(100400 OR 100401) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100400 OR 100401) AND timestamp:[now-15m TO now]'
   expected_evidence: 'PowerShell 4104 ScriptBlockText or Sysmon Event 1 Image/CommandLine.'

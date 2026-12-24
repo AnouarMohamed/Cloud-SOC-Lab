@@ -161,26 +161,30 @@
         enabled: true
         state: started
 
-    - name: Configure Zeek node interface and JSON logging
+    - name: Create Zeek log directory
+      ansible.builtin.file:
+        path: /var/log/secucorp-zeek
+        owner: root
+        group: root
+        mode: "0755"
+        state: directory
+
+    - name: Configure standalone Zeek policy
       ansible.builtin.copy:
-        dest: /opt/zeek/etc/node.cfg
+        dest: /etc/secucorp-zeek.zeek
         owner: root
         group: root
         mode: "0644"
         content: |
-          [zeek]
-          type=standalone
-          host=localhost
-          interface={{ nids_interface }}
+          @load policy/tuning/json-logs
+          redef Log::default_rotation_interval = 1hr;
+      notify: Restart zeek
 
-    - name: Enable Zeek JSON logs and VXLAN parsing
-      ansible.builtin.blockinfile:
-        path: /opt/zeek/share/zeek/site/local.zeek
-        block: |
-          @load policy/tuning/json-logs.zeek
-          redef VXLAN::vxlan_ports += { 4789/udp };
+    - name: Validate Zeek policy
+      ansible.builtin.command: /opt/zeek/bin/zeek -a /etc/secucorp-zeek.zeek
+      changed_when: false
 
-    - name: Install systemd service for Zeek
+    - name: Install standalone Zeek service
       ansible.builtin.copy:
         dest: /etc/systemd/system/secucorp-zeek.service
         owner: root
@@ -188,14 +192,13 @@
         mode: "0644"
         content: |
           [Unit]
-          Description=SecuCorp Zeek NSM via zeekctl
+          Description=SecuCorp Zeek mirror sensor
           After=network-online.target
 
           [Service]
-          Type=oneshot
-          RemainAfterExit=yes
-          ExecStart=/opt/zeek/bin/zeekctl deploy
-          ExecStop=/opt/zeek/bin/zeekctl stop
+          WorkingDirectory=/var/log/secucorp-zeek
+          ExecStart=/opt/zeek/bin/zeek -i {{ nids_interface }} -f "udp dst port 4789" /etc/secucorp-zeek.zeek
+          Restart=on-failure
 
           [Install]
           WantedBy=multi-user.target
@@ -208,10 +211,21 @@
         enabled: true
         state: started
 
+    - name: Install pinned audit and Wazuh packages offline
+      ansible.builtin.include_tasks: tasks/install-pinned-debs.yml
+      vars:
+        offline_deb_source: "{{ playbook_dir }}/../../.local/phase-2-linux/packages"
+        offline_deb_stage: /root/secucorp-linux-packages
+        offline_debs:
+          auditd_3.1.2-2.1ubuntu0.1_amd64.deb: abed10451c271b7b4bae73c603ec2739a806cabd04d5499e2bbe98f46ed92c05
+          libauparse0t64_3.1.2-2.1ubuntu0.1_amd64.deb: 05f4279ab26a289a7d12bfc8edba25d031b97d623dcbf34509b52272a23bd2ae
+          wazuh-agent_4.14.12-1_amd64.deb: 10400dd31d93939bf2720bf4d93db5818d067b23dc6cbe90d936b414ab020f6b
+
     - name: Install and enroll Wazuh agent on nids
       ansible.builtin.include_role:
         name: pilot_agent
       vars:
+        pilot_agent_install_packages: false
         pilot_agent_name: secucorp-nids
         pilot_agent_dmz_telemetry: false
         pilot_agent_nids_telemetry: true

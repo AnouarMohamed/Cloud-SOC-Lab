@@ -23,5 +23,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100100, 100101, 100110, 100111]
-  indexer_query: 'rule.id:(100110 OR 100111) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100110 OR 100111) AND timestamp:[now-15m TO now]'
   expected_evidence: 'Wazuh alert 100110/100111 with data.srcip, data.dstip, and distinct DMZ targets.'

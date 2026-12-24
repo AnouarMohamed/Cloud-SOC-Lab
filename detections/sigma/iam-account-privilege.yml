@@ -34,5 +34,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100300, 100301]
-  indexer_query: 'rule.id:(100300 OR 100301) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100300 OR 100301) AND timestamp:[now-15m TO now]'
   expected_evidence: 'DC Security event 4720 or privileged group change 4728/4732/4756.'

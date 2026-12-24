@@ -1,17 +1,18 @@
 ---
 - name: Configure Phase 3 NFQUEUE IPS mode toggle on fw-nips
-  hosts: tag_Name_fw-nips
+  hosts: phase3_firewall
   become: true
   gather_facts: false
   vars:
-    fw_ips_mode: alert
+    ips_mode: alert
     nids_bundle_dir: "{{ lookup('ansible.builtin.env', 'SECUCORP_NIDS_STAGE_DIR', default=playbook_dir ~ '/../../.local/phase-3-nids') }}"
     nids_debs_tar_sha256: f7882b54fe4156fe7399957da070f37d778d54cacf288eb628f202fc2b92c0f2
     nids_stage_dir: /root/secucorp-nids-packages
   tasks:
-    - name: Validate fw_ips_mode
+    - name: Validate ips_mode
       ansible.builtin.assert:
-        that: fw_ips_mode in ['alert', 'block']
+        that: ips_mode in ['alert', 'block']
+      tags: [ips_mode_config]
 
     - name: Create staging directory on fw-nips
       ansible.builtin.file:
@@ -48,28 +49,31 @@
     - name: Install Suricata offline on fw-nips
       ansible.builtin.shell: |
         set -eu
+        set --
+        for package in ./*.deb; do
+          case "$package" in ./zeek-*) continue ;; esac
+          set -- "$@" "$package"
+        done
         DEBIAN_FRONTEND=noninteractive LC_ALL=C apt-get \
           -o Dir::Etc::sourcelist=/dev/null \
           -o Dir::Etc::sourceparts=- \
-          --no-install-recommends -y install ./suricata_*.deb ./libhtp*.deb ./libnetfilter-queue*.deb ./libnfnetlink*.deb ./libyaml*.deb ./libjansson*.deb ./libmagic*.deb ./libpcap*.deb ./libpcre2*.deb ./libmaxminddb*.deb ./liblz4*.deb 2>/dev/null || \
-        DEBIAN_FRONTEND=noninteractive LC_ALL=C apt-get \
-          -o Dir::Etc::sourcelist=/dev/null \
-          -o Dir::Etc::sourceparts=- \
-          --no-install-recommends -y install ./*.deb
+          --no-install-recommends -y install "$@"
       args:
         chdir: "{{ nids_stage_dir }}"
       register: fw_suricata_install
       changed_when: "'Setting up ' in fw_suricata_install.stdout"
 
-    - name: Write NFQUEUE IPS rule for fw-nips ({{ fw_ips_mode }} mode)
+    - name: Write NFQUEUE IPS rule for fw-nips ({{ ips_mode }} mode)
       ansible.builtin.copy:
         dest: /etc/suricata/rules/secucorp-ips.rules
         owner: root
         group: root
         mode: "0644"
         content: |
-          {{ 'drop' if fw_ips_mode == 'block' else 'alert' }} http 172.16.0.0/16 any -> 172.16.20.0/24 80 (msg:"SecuCorp IPS SQLi union select test"; content:"union"; nocase; content:"select"; nocase; distance:0; sid:9200001; rev:1;)
+          {{ 'drop' if ips_mode == 'block' else 'alert' }} http 172.16.0.0/16 any -> 172.16.20.0/24 80 (msg:"SecuCorp IPS SQLi union select test"; content:"union"; nocase; content:"select"; nocase; distance:0; sid:9200001; rev:1;)
+          {{ 'drop' if ips_mode == 'block' else 'alert' }} http 172.16.0.0/16 any -> 172.16.20.0/24 80 (msg:"SecuCorp IPS maintenance canary"; flow:established,to_server; http.uri; content:"/secucorp-ips-check"; startswith; endswith; sid:9200002; rev:1;)
       notify: Restart suricata
+      tags: [ips_mode_config]
 
     - name: Configure Suricata NFQUEUE override
       ansible.builtin.copy:
@@ -109,6 +113,7 @@
         mode: "0644"
         content: |
           [Service]
+          Type=simple
           ExecStart=
           ExecStart=/usr/bin/suricata -c /etc/suricata/suricata.yaml -q 0 --pidfile /run/suricata.pid
       notify: Restart suricata
@@ -116,6 +121,7 @@
     - name: Validate Suricata NFQUEUE configuration
       ansible.builtin.command: suricata -T -c /etc/suricata/suricata.yaml
       changed_when: false
+      tags: [ips_mode_config]
 
     - name: Enable and start Suricata NFQUEUE on fw-nips
       ansible.builtin.systemd_service:
@@ -124,13 +130,28 @@
         enabled: true
         state: started
 
-    - name: Ensure nftables forward chain queues lab traffic to NFQUEUE 0 bypass
-      ansible.builtin.shell: |
-        set -eu
-        if ! nft list chain inet secucorp_fw forward | grep -Fq "queue num 0 bypass"; then
-          nft insert rule inet secucorp_fw forward ip saddr 172.16.0.0/16 ip daddr 172.16.20.0/24 tcp dport 80 counter queue num 0 bypass
-        fi
-      changed_when: false
+    - name: Keep bidirectional DMZ HTTP inspection in a dedicated chain
+      ansible.builtin.copy:
+        dest: /etc/secucorp-nfqueue.nft
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          table inet secucorp_inspection {
+            chain forward {
+              type filter hook forward priority -5; policy accept;
+              ip saddr 172.16.0.0/16 ip daddr 172.16.20.0/24 tcp dport 80 counter queue num 0 bypass
+              ip saddr 172.16.20.0/24 ip daddr 172.16.0.0/16 tcp sport 80 counter queue num 0 bypass
+            }
+          }
+      notify: Reload nftables
+
+    - name: Load the inspection chain on every firewall boot
+      ansible.builtin.lineinfile:
+        path: /etc/nftables.conf
+        line: 'include "/etc/secucorp-nfqueue.nft"'
+        validate: /usr/sbin/nft -c -f %s
+      notify: Reload nftables
 
   handlers:
     - name: Restart suricata
@@ -138,3 +159,9 @@
         name: suricata
         daemon_reload: true
         state: restarted
+
+
+    - name: Reload nftables
+      ansible.builtin.systemd_service:
+        name: nftables
+        state: reloaded

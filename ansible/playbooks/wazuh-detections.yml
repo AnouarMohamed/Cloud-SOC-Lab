@@ -1,6 +1,6 @@
 ---
 - name: Deploy SecuCorp custom Wazuh decoders and detection rules
-  hosts: tag_Name_siem
+  hosts: pilot_siem
   gather_facts: false
   become: true
   tasks:

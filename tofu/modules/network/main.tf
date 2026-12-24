@@ -1,6 +1,10 @@
 variable "region" { type = string }
 variable "az" { type = string }
 variable "lab_egress" { type = bool }
+variable "enable_firewall_staging" {
+  type    = bool
+  default = false
+}
 
 locals {
   subnets = {
@@ -142,6 +146,15 @@ resource "aws_vpc_endpoint" "s3" {
   service_name      = "com.amazonaws.${var.region}.s3"
   vpc_endpoint_type = "Gateway"
   route_table_ids   = [for name in local.s3_subnets : aws_route_table.lab[name].id]
+}
+
+resource "aws_vpc_security_group_egress_rule" "firewall_s3" {
+  count             = var.enable_firewall_staging ? 1 : 0
+  security_group_id = aws_security_group.firewall.id
+  prefix_list_id    = aws_vpc_endpoint.s3.prefix_list_id
+  ip_protocol       = "tcp"
+  from_port         = 443
+  to_port           = 443
 }
 
 output "firewall_eni_id" { value = aws_network_interface.firewall.id }

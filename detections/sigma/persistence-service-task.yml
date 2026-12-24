@@ -25,5 +25,5 @@ falsepositives:
 level: high
 custom:
   wazuh_rule_ids: [100500, 100501]
-  indexer_query: 'rule.id:(100500 OR 100501) AND @timestamp:[now-15m TO now]'
+  indexer_query: 'rule.id:(100500 OR 100501) AND timestamp:[now-15m TO now]'
   expected_evidence: 'Windows System/Security event 7045, 4697, or 4698.'

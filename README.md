@@ -2,13 +2,14 @@
 
  incident-response lab on AWS, built with OpenTofu and Ansible.
 
-**Status: phase 1 foundation deployed in Paris.**
+**Status: private telemetry and Phase 3 sensors are deployed in Paris.**
 
 - [Implementation plan, costs, decisions and risks](docs/plan.md)
 - [Architecture and evidence flow](docs/architecture.md)
 - [Progress and session handoff](docs/progress.md)
 - [Phase 0 verification and workstation runbook](docs/phase-0.md)
 - [Phase 1 bootstrap, network and operations runbook](docs/phase-1.md)
+- [Phase 3 sensors and detection runbook](docs/phase-3.md)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.
