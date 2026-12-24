@@ -21,6 +21,7 @@ IRIS screenshots, verified results and remaining work.
 - [Phase 6 private Kubernetes and Falco pilot](docs/phase-6.md)
 - [Phase 7 startup and recording checklist](docs/phase-7.md)
 - [Live SIEM and IRIS screenshot index](docs/evidence/screenshots/report-2026-12-24/README.md)
+- [GHCR packages, toolbox and versioned source bundles](docs/packages.md)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.

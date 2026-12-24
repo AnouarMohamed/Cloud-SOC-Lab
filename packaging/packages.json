@@ -1,0 +1,11 @@
+[
+  {"name":"tools","kind":"runtime","description":"Python operator tools for evidence checks, custody uploads, IRIS case handoff and dashboard import","include":["playbooks/*.py","playbooks/iris-local.images.json","forensics/*.py","scripts/import-soc-dashboard.py","detections/dashboard/*","packaging/toolbox.py","packaging/requirements.lock"]},
+  {"name":"detections","kind":"bundle","description":"SecuCorp Wazuh rules and decoders, Sigma detections and Falco workload rules","include":["detections/**","docs/phase-3.md"]},
+  {"name":"dashboards","kind":"bundle","description":"Four Wazuh investigation dashboards with their generator and import helper","include":["detections/dashboard/*","scripts/build-soc-dashboards.py","scripts/import-soc-dashboard.py","docs/phase-3.md"]},
+  {"name":"opentofu","kind":"bundle","description":"OpenTofu foundation, local modules, provider locks and mocked infrastructure tests","include":["bootstrap/**","tofu/**","docs/phase-0.md","docs/phase-1.md","docs/free-plan.md"]},
+  {"name":"ansible","kind":"bundle","description":"Pinned collection requirements, private host provisioning playbooks and telemetry roles","include":["ansible/**","detections/**","docs/phase-2*.md","docs/phase-3.md","docs/phase-6.md"]},
+  {"name":"response","kind":"bundle","description":"Operator-run Wazuh to IRIS handoff, evidence readiness gate and local IRIS configuration templates","include":["playbooks/**","docs/phase-5.md"]},
+  {"name":"forensics","kind":"bundle","description":"Evidence uploader and chain-of-custody template with acquisition and verification procedures","include":["forensics/**","playbooks/check_response_readiness.py","playbooks/test_response_readiness.py","docs/phase-4.md","docs/phase-5.md"]},
+  {"name":"kubernetes","kind":"bundle","description":"Private K3s workload and audit policies, Falco configuration and defensive telemetry checks","include":["ansible/playbooks/phase6*.yml","ansible/playbooks/files/phase6*.yml","ansible/playbooks/tasks/install-pinned-debs.yml","ansible/requirements.yml","detections/falco/**","scripts/check-k8s","scripts/check-falco","scripts/lib/lab-ssm.sh","docs/phase-6.md"]},
+  {"name":"report","kind":"bundle","description":"Illustrated lab report, original architecture, reviewed screenshots and public runbooks","include":["docs/**"]}
+]

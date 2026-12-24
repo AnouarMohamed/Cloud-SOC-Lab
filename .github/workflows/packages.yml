@@ -1,0 +1,66 @@
+name: GHCR packages
+
+on:
+  pull_request:
+    paths: ['packaging/**', '.github/workflows/packages.yml']
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['packaging/**', '.github/workflows/packages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ghcr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: write
+      packages: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - name: Test release boundaries
+        run: python3 -m unittest discover -s packaging -p 'test_*.py' -v
+      - name: Select release version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            version="$GITHUB_REF_NAME"
+          else
+            version="v0.0.0-ci.${GITHUB_RUN_ID}"
+          fi
+          echo "PACKAGE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Prepare committed public source
+        run: python3 packaging/release.py prepare --output "$RUNNER_TEMP/secucorp-release" --version "$PACKAGE_VERSION" --revision "$GITHUB_SHA"
+      - name: Build all nine packages
+        run: python3 packaging/release.py build --output "$RUNNER_TEMP/secucorp-release"
+      - name: Verify every image and test the toolbox offline
+        run: python3 packaging/smoke.py --output "$RUNNER_TEMP/secucorp-release"
+      - name: Authenticate to GHCR
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+      - name: Publish versioned packages
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 packaging/release.py publish --output "$RUNNER_TEMP/secucorp-release"
+      - name: Publish release archives, digest index and report
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release create "$PACKAGE_VERSION" --verify-tag --repo "$GITHUB_REPOSITORY" \
+            --title "SecuCorp lab packages $PACKAGE_VERSION" \
+            --notes-file "$RUNNER_TEMP/secucorp-release/release-notes.md" \
+            "$RUNNER_TEMP/secucorp-release/assets/"*

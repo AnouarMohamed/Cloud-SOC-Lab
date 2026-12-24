@@ -4,6 +4,15 @@ Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
 and Phase 4 evidence vault are deployed in Paris. The Phase 5 case pilot
 is running locally.
 
+## GHCR packaging
+
+Nine package definitions and a tag-triggered release workflow are prepared:
+one Python operator toolbox and eight content bundles. Build inputs come
+from an explicit Git commit and reject private inputs and raw evidence.
+Local image tests and registry publication verification are pending. The
+[package runbook](packages.md) records contents, usage, pins and visibility.
+This work makes no AWS deployment change.
+
 ## Phase 7 recording handoff
 
 The [illustrated lab report](lab-report.md) and its PDF bring together the
