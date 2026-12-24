@@ -166,6 +166,31 @@ admission audit check still passed. The refreshed OpenTofu plan
 reported no changes. These measurements cover the current lab
 workload and a single runtime canary.
 
+## Indexed Kubernetes alerts
+
+Open [SecuCorp Kubernetes telemetry](https://127.0.0.1:8443/app/dashboards#/view/secucorp-soc-kubernetes)
+while the [Wazuh SSM tunnel](phase-3.md#wazuh-investigation-dashboards)
+is running. The dashboard shows the two scoped alerts below.
+
+| Rule | Signal | Pivot |
+| --- | --- | --- |
+| `100900` | Falco saw a shell start in a `secucorp-k8s` workload. MITRE ATT&CK `T1059.004`. | Namespace, pod and process |
+| `100901` | The API audit log recorded a Pod Security admission rejection for pod creation. The alert is a policy outcome. | API audit ID, username, pod and HTTP status |
+
+The manager accepted the rules through `playbooks/wazuh-detections.yml`
+with its bundled rule validator. On 24 December 2026, both existing
+checks passed and the dashboard rendered two Falco alerts and one audit
+denial. Re-run the read-only indexer check for that validation window,
+or substitute UTC bounds covering a later run.
+
+```bash
+export LAB_ACCOUNT_ID="$(cat .local/account-id)"
+scripts/check-detections 2026-12-24T09:27:45Z 2026-12-24T09:29:00Z 100900 100901
+```
+
+Other Kubernetes audit or runtime events can remain archive-only.
+The dashboard does not track uncollected Kubernetes signals.
+
 ## Recording checklist for the verified workflow
 
 1. Set `LAB_ACCOUNT_ID` from the private Phase 6 inputs off camera.

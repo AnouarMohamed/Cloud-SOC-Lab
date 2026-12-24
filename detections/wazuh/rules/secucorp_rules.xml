@@ -218,4 +218,30 @@
     <group>secucorp_network,outbound_volume,</group>
   </rule>
 
+  <rule id="100900" level="7">
+    <decoded_as>json</decoded_as>
+    <location type="pcre2">/var/log/secucorp-falco/events\.json$</location>
+    <field name="source" type="pcre2">^syscall$</field>
+    <field name="rule" type="pcre2">^Shell Started in SecuCorp Workload$</field>
+    <field name="output_fields.k8s.ns.name" type="pcre2">^secucorp-k8s$</field>
+    <description>Kubernetes: shell started in a pilot workload</description>
+    <mitre>
+      <id>T1059.004</id>
+    </mitre>
+    <group>secucorp_kubernetes,secucorp_falco,</group>
+  </rule>
+
+  <rule id="100901" level="6">
+    <decoded_as>json</decoded_as>
+    <location type="pcre2">/var/log/secucorp-k3s/audit\.json$</location>
+    <field name="kind" type="pcre2">^Event$</field>
+    <field name="stage" type="pcre2">^ResponseComplete$</field>
+    <field name="verb" type="pcre2">^create$</field>
+    <field name="objectRef.namespace" type="pcre2">^secucorp-k8s$</field>
+    <field name="objectRef.resource" type="pcre2">^pods$</field>
+    <field name="responseStatus.code" type="pcre2">^403$</field>
+    <field name="responseStatus.message" type="pcre2">violates PodSecurity</field>
+    <description>Kubernetes: Pod Security admission denied pod creation</description>
+    <group>secucorp_kubernetes,secucorp_k8s_audit,</group>
+  </rule>
 </group>

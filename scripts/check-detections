@@ -17,14 +17,16 @@ if ! [[ $start =~ $utc_pattern && $end =~ $utc_pattern ]] ||
   printf 'Use ascending UTC timestamps in YYYY-MM-DDTHH:MM:SSZ format.\n' >&2
   exit 2
 fi
-catalog=$(python3 - <<'PY'
+catalog=$(python3 - "$#" <<'PY'
 from pathlib import Path
+import sys
 from xml.etree import ElementTree as ET
 
 path = Path("detections/wazuh/rules/secucorp_rules.xml")
 root = ET.fromstring("<rules>" + path.read_text() + "</rules>")
+explicit_ids = int(sys.argv[1]) > 0
 for rule in root.iter("rule"):
-    if rule.find("mitre/id") is not None:
+    if explicit_ids or rule.find("mitre/id") is not None:
         print(rule.attrib["id"])
 PY
 )

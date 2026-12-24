@@ -8,6 +8,27 @@ is running locally.
 
 The [silent recording checklist](phase-7.md) and [capture index](evidence/screenshots/README.md) cover the live eight-host demonstration. The startup script passed twice on the running roster. IRIS case 2, the read-only evidence gate and both Kubernetes archive checks passed. The owner kept `u3` connected. Containment and rollback remain deferred.
 
+The subsequent 24 December session rechecked the matching AWS account, active
+Free plan ($114.22 remaining credits), eight running hosts, stopped `u1`/`u2`,
+16/16 projected vCPUs and a no-change OpenTofu plan with the Phase 6 inputs.
+The demo startup checks passed, including the exact Kubernetes audit and Falco
+archive matches. Benign core health probes produced one indexed rule 100110
+alert at 09:08:10 UTC. IRIS validation case 3 links to that real alert and labels
+the activity as expected health checks, with no response authorization.
+
+## Wazuh dashboards
+
+The Global tenant contains four live dashboards for SOC triage, identity and
+endpoint, network and web, and Kubernetes telemetry. Run `make dashboard` to
+open the private SSM forward and use the links in the
+[dashboard runbook](phase-3.md#wazuh-investigation-dashboards).
+The Saved Objects API read back all four dashboards. Live Chromium confirmed
+the alert data, including Kubernetes runtime and admission details.
+The manager loaded rules `100900` and `100901`. The indexer returned two
+Falco shell alerts and one Pod Security denial for the validation window.
+The two Kubernetes checks used the existing lab workloads with egress off.
+No OpenTofu change was needed for the dashboard work.
+
 ## Phase 6 Kubernetes pilot
 
 - The Phase 5 review accepted the verified case handoff and evidence.
@@ -95,7 +116,7 @@ The [silent recording checklist](phase-7.md) and [capture index](evidence/screen
 - NFQUEUE is deployed on the firewall for routed DMZ HTTP. The canary passed
   in alert mode, was blocked in block mode, and alert-only was restored.
 - The Wazuh indexer returned one historical cross-host scan match for rule
-  100110. The saved SOC dashboard is imported. Browser rendering and other
+  100110. The SOC dashboard suite is live. Other
   rules' owner-run exercise evidence are still pending.
 - Use the private egress-off inputs at .local/phase-3-nids/lab.tfvars.json
   for future plans. They retain Windows, web, NIDS and Traffic Mirroring.

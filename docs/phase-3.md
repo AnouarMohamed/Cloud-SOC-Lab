@@ -87,15 +87,48 @@ The manager validated and loaded upload rule `100602` and outbound volume
 rule `100801`. Both matched isolated `wazuh-logtest` fixtures. Neither was
 observed in the live indexer, and the fixtures did not generate network traffic.
 
-The [SOC dashboard](../detections/dashboard/secucorp-soc.ndjson) contains
-authentication groups, alerts by severity, decoded source IPs and indexed events
-per host. Use the Wazuh dashboard's Saved Objects import from an SSM browser
-tunnel, or use `scripts/import-soc-dashboard.py` against that tunnel with the
-dashboard CA fetched from `/etc/wazuh-dashboard/certs/root-ca.pem` over SSM.
-The helper fetches the password from Parameter Store at runtime. The indexer
-returned buckets for all four underlying aggregations. The authenticated
-Saved Objects API imported and read back the dashboard and four panel
-references. Browser rendering remains to be checked during a UI session.
+## Wazuh investigation dashboards
+
+From the repository root, run `make dashboard` and keep the terminal open.
+Use the printed URL and sign in to Wazuh. If the login opens the Wazuh
+home page, follow the printed URL again. Use the default **Global** tenant.
+If port 8443 is already forwarding to the lab SIEM, reuse that tunnel.
+For a different local port, run `DASHBOARD_PORT=18446 make dashboard`.
+
+| View | What to use it for |
+| --- | --- |
+| [SOC overview](https://127.0.0.1:8443/app/dashboards#/view/secucorp-soc-overview) | Alert volume, monitored login outcomes, severity, events by host, source IPs, and a high-severity triage table. |
+| [Identity and endpoint](https://127.0.0.1:8443/app/dashboards#/view/secucorp-soc-identity) | Authentication, account changes, endpoint alerts, and Windows logon sources. |
+| [Network and web](https://127.0.0.1:8443/app/dashboards#/view/secucorp-soc-network) | Scan detections, web alerts, decoded source addresses, and sensor signatures. |
+| [Kubernetes telemetry](https://127.0.0.1:8443/app/dashboards#/view/secucorp-soc-kubernetes) | Falco workload shells and Kubernetes Pod Security admission denials, with pod names and API audit IDs. |
+
+Each view opens with the last 48 hours. Use the time picker for the
+incident window, then expand a row in the alert table for event fields.
+The reporting-agent count measures agents with an alert in the time
+range. See Wazuh **Agents management** for connection status.
+All views query the Wazuh alert index. IRIS cases and the evidence vault
+are accessed from their own runbooks.
+
+The dashboard bundle is
+[`detections/dashboard/secucorp-soc.ndjson`](../detections/dashboard/secucorp-soc.ndjson).
+To update it, edit the definitions in `scripts/build-soc-dashboards.py`,
+regenerate the bundle, then import over the open SSM tunnel. Use the
+dashboard CA fetched privately from
+`/etc/wazuh-dashboard/certs/root-ca.pem`. The importer checks the AWS
+account and reads the password from Parameter Store at runtime. The
+Saved Objects UI also supports importing the bundle with overwrite enabled.
+
+```bash
+python3 scripts/build-soc-dashboards.py
+.local/ansible-runtime/bin/python scripts/import-soc-dashboard.py \
+  --ca .local/phase-7/dashboard-ca.pem
+```
+
+On 24 December 2026, the importer read back all four dashboards with
+13, 9, 9, and 7 panel references. A live Chromium session over SSM
+opened the views and loaded indexed alert counts and event rows.
+The Kubernetes checks and rule IDs are in the
+[Phase 6 runbook](phase-6.md#indexed-kubernetes-alerts).
 
 Pending items include per-rule end-to-end validation beyond the scan, admin
 notification delivery, forwarding firewall IPS alerts to Wazuh, and expansion
