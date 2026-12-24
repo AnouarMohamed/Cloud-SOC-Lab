@@ -1,8 +1,26 @@
 # Progress / session handoff
 
-Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
-and Phase 4 evidence vault are deployed in Paris. The Phase 5 case pilot
-is running locally.
+Updated 2026-12-24. The course lab is retired. Sections below record the
+historical deployment and tests.
+
+## Teardown
+
+- Applied the reviewed encrypted OpenTofu plans for the lab and bootstrap.
+  The plans destroyed 173 and 6 resources respectively.
+- Verified all ten EC2 instances were terminated. AWS reported no remaining
+  lab root volumes, case snapshot, VPC, endpoints, public IPs, mirror sessions,
+  S3 buckets, Parameter Store entries, nightly scheduler group or budget.
+- Deleted the six reviewed evidence versions under governance retention
+  during the final purge. Removed the access logs and state versions before
+  deleting their buckets.
+- AWS scheduled deletion of the three customer-managed keys. The seed key
+  is due 31 December 2026. The lab state and evidence keys are due
+  23 January 2027.
+- Stopped the local Wazuh forward and dedicated browser and removed the local
+  DFIR-IRIS Compose containers, networks and volumes.
+- The report, presentation, screenshots, source and releases are available
+  for reference. The AWS account and its separate CloudTrail deployment
+  remain active.
 
 ## GHCR packaging
 

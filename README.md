@@ -2,8 +2,8 @@
 
 An incident-response lab on AWS, built with OpenTofu and Ansible.
 
-**Status: private Windows/Linux telemetry, network sensors, evidence storage,
-and a Kubernetes pilot are deployed in Paris. DFIR-IRIS runs locally.**
+**Status: the lab was retired on 24 December 2026. The report, presentation,
+and release artifacts document the former deployment.**
 
 Start with the **[illustrated lab report](docs/lab-report.md)** or
 **[download the PDF](docs/lab-report.pdf)** for the architecture, real SIEM and
