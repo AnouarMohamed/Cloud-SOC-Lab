@@ -13,12 +13,14 @@ is running locally.
   pending case. No additional case was created.
 - The owner approved evidence acquisition from `u3` in IRIS note 1.
   Real Windows memory was captured, then the encrypted archive and its
-  custody manifest were verified in the evidence vault. The read-only
-  gate remained closed while encrypted snapshot `snap-00b6315826430ac23`
-  was pending at 79%. The [resume checklist](phase-5.md#resume-case-2)
-  gives the exact private receipt paths and verification command.
-  Keep the original capture and snapshot. Containment remains open and
-  requires a separate owner decision after the evidence gate passes.
+  custody manifest were verified in the evidence vault. Encrypted
+  snapshot `snap-00b6315826430ac23` completed, the evidence gate passed,
+  and its AWS metadata has its own vault receipt. The
+  [case handoff](phase-5.md#resume-case-2) lists the original evidence
+  and verification command. Containment remains open and requires a
+  separate owner decision. `u3` retains its original security group.
+- [Phase 6 capacity](phase-6.md) has been checked. The Kubernetes
+  deployment remains gated on Phase 5 review and the saved-plan approval.
 - The canonical egress-off Phase 4 inputs still return a no-change plan.
   The seven core and NIDS instances were running and both spare Linux
   clients were stopped at the latest inventory. No AWS compute was

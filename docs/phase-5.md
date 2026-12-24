@@ -134,11 +134,12 @@ stored creation time before collecting evidence.
 
 ### Resume case 2
 
-The last AWS check returned encrypted snapshot `snap-00b6315826430ac23`
-as `pending` at 79%. AWS is still processing the original snapshot.
-Resume monitoring this ID. The memory archive and its custody manifest
-are already locked and verified. The collector and snapshot request
-do not need to run again.
+AWS reported encrypted snapshot `snap-00b6315826430ac23` complete at
+the 2026-12-24 02:57:51 UTC check. The live evidence gate passed against
+the approved target, completed snapshot, versioned memory artifact and
+custody manifest. The snapshot metadata and its custody manifest are
+also verified in the vault. The metadata checksum covers the AWS
+description of the snapshot. The snapshot's disk bytes were not exported.
 
 | Private file | Contents |
 |---|---|
@@ -148,6 +149,7 @@ do not need to run again.
 | `.local/phase-5/IRIS-2/memory-receipt.json` | Verified vault versions and checksums |
 | `.local/phase-5/IRIS-2-snapshot-request.json` | Original AWS snapshot response |
 | `.local/phase-5/IRIS-2-snapshot.json` | Most recently saved AWS snapshot metadata |
+| `.local/phase-5/IRIS-2/snapshot-metadata-receipt.json` | Vault receipt for the completed snapshot's AWS metadata |
 
 Keep these files in the private workspace. The memory archive is in S3.
 The local directory also holds the pinned collector, public certificate
@@ -173,11 +175,12 @@ When AWS reports `completed`, run the read-only gate:
   --snapshot snap-00b6315826430ac23
 ```
 
-Record the verified snapshot ID and completion time in case 2. The owner
-approved acquisition only. Any later isolation requires a separate
-operator decision after the evidence check, plus a live check that the
-affected host's sessions were interrupted. After acquisition, `u3` still
-passed its domain secure-channel check and Wazuh was running.
+The owner approved acquisition only. The next operator decision is
+whether to contain `u3` for this case. EC2 still reports it running and
+attached to its original security group. After any approved containment,
+check that existing non-management flows were interrupted and that the
+approved SSM access still works. After acquisition, `u3` still passed
+its domain secure-channel check and Wazuh was running.
 
 ## Remaining integration
 
