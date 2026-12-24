@@ -113,6 +113,12 @@ def prepare(output, revision, version):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
             path.chmod(mode)
+        # Operator umask can be 077; payload directories must be traversable by
+        # the image's unprivileged user without changing any private host path.
+        (context / "bundle").chmod(0o755)
+        for path in (context / "bundle").rglob("*"):
+            if path.is_dir():
+                path.chmod(0o755)
         dockerfile = "Toolbox" if package["kind"] == "runtime" else "Bundle"
         (context / "Dockerfile").write_bytes(git("show", f"{commit}:packaging/{dockerfile}.Dockerfile"))
         filename = f"{metadata['name']}-{version}.tar.gz"
