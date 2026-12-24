@@ -132,6 +132,53 @@ stored creation time before collecting evidence.
 [Velociraptor offline collection](https://docs.velociraptor.app/docs/deployment/offline_collections/) ·
 [Windows memory acquisition artifact](https://docs.velociraptor.app/artifact_references/pages/windows.memory.acquisition/)
 
+### Resume case 2
+
+The last AWS check returned encrypted snapshot `snap-00b6315826430ac23`
+as `pending` at 79%. AWS is still processing the original snapshot.
+Resume monitoring this ID. The memory archive and its custody manifest
+are already locked and verified. The collector and snapshot request
+do not need to run again.
+
+| Private file | Contents |
+|---|---|
+| `.local/phase-5/cases/7f119c0bec03ed430c277171fef7b8782cb2b6b9573fd6888814c6508975e081.json` | Wazuh alert link and IRIS case journal |
+| `.local/phase-5/IRIS-2-approval.json` | Case 2 acquisition decision verified against IRIS note 1 |
+| `.local/phase-5/IRIS-2/memory-run.json` | Collection time, archive size and SHA-256 from the source host |
+| `.local/phase-5/IRIS-2/memory-receipt.json` | Verified vault versions and checksums |
+| `.local/phase-5/IRIS-2-snapshot-request.json` | Original AWS snapshot response |
+| `.local/phase-5/IRIS-2-snapshot.json` | Most recently saved AWS snapshot metadata |
+
+Keep these files in the private workspace. The memory archive is in S3.
+The local directory also holds the pinned collector, public certificate
+and ignored build material. The decryption key can be recovered from
+the SecureString at `/secucorp/phase5/IRIS-2/memory-archive-key`.
+
+Run from the repository root after confirming the active AWS account:
+
+```bash
+export LAB_ACCOUNT_ID="$(cat .local/account-id)"
+aws ec2 describe-snapshots --region eu-west-3 --owner-ids self \
+  --snapshot-ids snap-00b6315826430ac23 \
+  --query 'Snapshots[0].{SnapshotId:SnapshotId,VolumeId:VolumeId,State:State,Progress:Progress,Encrypted:Encrypted,StartTime:StartTime,Tags:Tags}'
+```
+
+When AWS reports `completed`, run the read-only gate:
+
+```bash
+.local/ansible-runtime/bin/python playbooks/check_response_readiness.py \
+  .local/phase-5/cases/7f119c0bec03ed430c277171fef7b8782cb2b6b9573fd6888814c6508975e081.json \
+  --approval .local/phase-5/IRIS-2-approval.json \
+  --memory-receipt .local/phase-5/IRIS-2/memory-receipt.json \
+  --snapshot snap-00b6315826430ac23
+```
+
+Record the verified snapshot ID and completion time in case 2. The owner
+approved acquisition only. Any later isolation requires a separate
+operator decision after the evidence check, plus a live check that the
+affected host's sessions were interrupted. After acquisition, `u3` still
+passed its domain secure-channel check and Wazuh was running.
+
 ## Remaining integration
 
 Shuffle callbacks, MISP, Velociraptor and live memory capture are outside this
