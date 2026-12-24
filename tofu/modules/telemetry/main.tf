@@ -23,6 +23,14 @@ variable "nids_instance_type" {
   type    = string
   default = "m7i-flex.large"
 }
+variable "enable_forensic_host" {
+  type    = bool
+  default = false
+}
+variable "forensic_instance_type" {
+  type    = string
+  default = "m7i-flex.large"
+}
 
 locals {
   linux_networks = {
@@ -49,6 +57,9 @@ locals {
   nids_hosts = var.enable_phase3_nids ? {
     nids = { subnet = "security", ip = "172.16.40.10", type = var.nids_instance_type, gib = 30, role = "phase3_nids", ami = var.ami_id }
   } : {}
+  forensic_hosts = var.enable_forensic_host ? {
+    forensic = { subnet = "forensic", ip = "172.16.50.10", type = var.forensic_instance_type, gib = 30, role = "phase4_forensic", ami = var.ami_id }
+  } : {}
   hosts = merge({
     siem = { subnet = "security", ip = "172.16.40.20", type = "m7i-flex.large", gib = 50, role = "pilot_siem", ami = var.ami_id }
     s1   = { subnet = "dmz", ip = "172.16.20.10", type = "t3.small", gib = 12, role = "pilot_agent", ami = var.ami_id }
@@ -59,7 +70,7 @@ locals {
       role = "phase2_windows"
       ami  = var.windows_ami_id
     })
-  }, local.linux_hosts, local.nids_hosts)
+  }, local.linux_hosts, local.nids_hosts, local.forensic_hosts)
 
   mirror_source_names = toset(concat(
     ["s1"],
@@ -248,10 +259,19 @@ resource "aws_instance" "host" {
   }
   tags = {
     Name            = each.key
-    AutoStart       = "true"
+    AutoStart       = each.key == "forensic" ? "false" : "true"
     SecuCorpAnsible = each.value.role
   }
   depends_on = [aws_iam_role_policy.ssm]
+}
+
+resource "aws_ec2_instance_state" "forensic_initial_stop" {
+  count       = var.enable_forensic_host ? 1 : 0
+  instance_id = aws_instance.host["forensic"].id
+  state       = "stopped"
+  lifecycle {
+    ignore_changes = [state]
+  }
 }
 
 resource "aws_s3_bucket" "transfer" {

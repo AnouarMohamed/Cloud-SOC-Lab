@@ -25,7 +25,9 @@ if [[ "$action" == start ]]; then
     printf '%s\n' "Starting lab hosts requires an active AWS Free account plan." >&2
     exit 1
   fi
-  filters+=(Name=tag:AutoStart,Values=true)
+  if [[ -z "${LAB_HOSTS:-}" ]]; then
+    filters+=(Name=tag:AutoStart,Values=true)
+  fi
 fi
 
 requested_hosts='[]'

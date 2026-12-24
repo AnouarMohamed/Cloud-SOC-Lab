@@ -239,6 +239,8 @@ module "telemetry" {
   enable_s1_http         = var.enable_s1_http
   enable_phase3_nids     = var.enable_phase3_nids
   nids_instance_type     = var.nids_instance_type
+  enable_forensic_host   = var.enable_forensic_host
+  forensic_instance_type = var.forensic_instance_type
 }
 
 module "mirroring" {
@@ -247,6 +249,49 @@ module "mirroring" {
   target_eni_id  = module.telemetry[0].nids_eni_id
   source_eni_ids = module.telemetry[0].mirror_source_eni_ids
 }
+
+variable "enable_evidence_vault" {
+  type    = bool
+  default = false
+}
+
+variable "enable_forensic_host" {
+  type    = bool
+  default = false
+  validation {
+    condition     = !var.enable_forensic_host || var.enable_telemetry_pilot
+    error_message = "The forensic host requires the private telemetry network."
+  }
+}
+
+variable "forensic_instance_type" {
+  type    = string
+  default = "m7i-flex.large"
+  validation {
+    condition     = contains(["m7i-flex.large", "t3.xlarge"], var.forensic_instance_type)
+    error_message = "Use the Free plan pilot instance or the planned full size."
+  }
+}
+
+variable "evidence_retention_days" {
+  type    = number
+  default = 1
+  validation {
+    condition     = var.evidence_retention_days >= 1 && var.evidence_retention_days <= 30 && floor(var.evidence_retention_days) == var.evidence_retention_days
+    error_message = "Evidence retention must be a whole number from 1 to 30 days."
+  }
+}
+
+module "evidence" {
+  count          = var.enable_evidence_vault ? 1 : 0
+  source         = "../../modules/evidence"
+  account_id     = var.account_id
+  region         = var.region
+  retention_days = var.evidence_retention_days
+}
+
+output "evidence_bucket" { value = one(module.evidence[*].vault_bucket) }
+output "evidence_access_log_bucket" { value = one(module.evidence[*].access_log_bucket) }
 
 resource "aws_budgets_budget" "lab" {
   name         = "secucorp-monthly-account-spend"

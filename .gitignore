@@ -29,3 +29,7 @@ docs/evidence/demo/*
 *.raw
 *.mem
 *.dmp
+*.e01
+*.aff4
+*.evtx
+forensics/work/

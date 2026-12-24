@@ -10,6 +10,7 @@
 - [Phase 0 verification and workstation runbook](docs/phase-0.md)
 - [Phase 1 bootstrap, network and operations runbook](docs/phase-1.md)
 - [Phase 3 sensors and detection runbook](docs/phase-3.md)
+- [Phase 4 evidence vault and custody runbook](docs/phase-4.md)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.

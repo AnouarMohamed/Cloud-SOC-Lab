@@ -1,9 +1,28 @@
 # Progress / session handoff
 
-Updated 2026-12-24. The private foundation, Phase 2 core, and Phase 3
-sensors are deployed in Paris. Read the [Phase 3 runbook](phase-3.md) first.
+Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
+and Phase 4 evidence vault are deployed in Paris.
 
-## Current handoff
+## Current handoff: Phase 4 evidence
+
+- Use `.local/phase-4-evidence/lab.tfvars.json` as the canonical input. It
+  retains the previous cohort, mirroring and egress-off setting. The vault
+  plan added 15 AWS resources, including one KMS key costing about $1/month
+  plus metered requests and storage. The live refresh found no changes.
+- The operator uploader stored a labeled smoke file and its manifest. Both
+  had SHA-256, version IDs, KMS encryption and governance retention. The
+  versioned file downloaded byte-for-byte. S3 denied deletion while retained
+  and denied an explicit SSE-S3 override.
+- Access logging is configured and the destination is private. No delivered
+  access log object was visible during the initial check.
+- The optional forensic host is disabled. Its stopped-state plan passed a
+  mocked test. Volatility 3 help ran locally. The full forensic stack, real
+  evidence capture, and evidence-first case integration remain open.
+- Phase 4 verification details, the plan hash, and the custody procedure
+  are in the [evidence runbook](phase-4.md). Seven lab instances were still
+  running at verification. No new instance started in Phase 4.
+
+## Phase 3 handoff
 
 - The previous work deployed the Windows domain, Nginx health service, the
   staged Linux fleet, Wazuh rules and four Traffic Mirroring sessions. The
