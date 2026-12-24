@@ -1,0 +1,14 @@
+---
+- rule: Shell Started in SecuCorp Workload
+  desc: Report a shell process started in the restricted workload namespace.
+  condition: >
+    evt.type in (execve, execveat) and evt.rawres = 0 and
+    container.id != host and k8s.ns.name = secucorp-k8s and
+    proc.name in (sh, ash, bash, dash, ksh, zsh)
+  output: >
+    Shell started in a SecuCorp workload
+    (namespace=%k8s.ns.name pod=%k8s.pod.name container=%container.id
+    process=%proc.name pod_pid=%proc.vpid)
+  priority: NOTICE
+  source: syscall
+  tags: [container, process]

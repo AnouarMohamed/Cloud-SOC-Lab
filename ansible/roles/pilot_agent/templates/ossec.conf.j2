@@ -41,6 +41,12 @@
     <log_format>json</log_format>
     <location>/var/log/secucorp-k3s/audit.json</location>
   </localfile>
+{% if pilot_agent_falco.stat.exists %}
+  <localfile>
+    <log_format>json</log_format>
+    <location>/var/log/secucorp-falco/events.json</location>
+  </localfile>
+{% endif %}
 {% endif %}
   <localfile>
     <log_format>audit</log_format>

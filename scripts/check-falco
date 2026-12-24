@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+source scripts/lib/lab-ssm.sh
+
+node=$(find_host k3s)
+manager=$(find_host siem)
+node_probe=$(cat <<'REMOTE'
+set -eu
+systemctl is-active --quiet secucorp-falco
+systemctl is-active --quiet wazuh-agent
+pod=$(k3s kubectl -n secucorp-k8s get pod -l app=health -o jsonpath='{.items[0].metadata.name}')
+started=$(date -u +%s)
+pid=$(k3s kubectl -n secucorp-k8s exec "$pod" -- /bin/sh -c 'printf "%s\n" "$$"; :')
+python3 - "$pod" "$pid" "$started" <<'PY'
+from datetime import datetime
+import hashlib
+import json
+import subprocess
+import sys
+import time
+
+pod, pid, started = sys.argv[1:]
+assert pid.isdigit()
+started = int(started)
+deadline = time.monotonic() + 20
+event = None
+while time.monotonic() < deadline and event is None:
+    with open("/var/log/secucorp-falco/events.json") as events:
+        for line in events:
+            if "Shell Started in SecuCorp Workload" not in line:
+                continue
+            candidate = json.loads(line)
+            fields = candidate.get("output_fields", {})
+            if (candidate.get("rule") == "Shell Started in SecuCorp Workload"
+                    and candidate.get("source") == "syscall"
+                    and fields.get("k8s.ns.name") == "secucorp-k8s"
+                    and fields.get("k8s.pod.name") == pod
+                    and fields.get("proc.name") in {"sh", "ash"}
+                    and str(fields.get("proc.vpid")) == pid
+                    and datetime.fromisoformat(candidate["time"]).timestamp() >= started):
+                event = candidate
+                break
+    if event is None:
+        time.sleep(1)
+if event is None:
+    raise SystemExit("Falco did not log the live workload shell canary.")
+event["output_fields"].pop("evt.time", None)
+payload = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+print("Falco detected the benign shell process in the restricted workload.")
+print("event-digest=" + hashlib.sha256(payload).hexdigest())
+
+unit = "secucorp-falco.service"
+def property_value(key):
+    return int(subprocess.check_output(["systemctl", "show", unit, "--property", key, "--value"], text=True))
+
+started = time.monotonic()
+cpu_started = property_value("CPUUsageNSec")
+time.sleep(5)
+cpu_percent = (property_value("CPUUsageNSec") - cpu_started) / ((time.monotonic() - started) * 1e7)
+memory = property_value("MemoryCurrent") / (1024 * 1024)
+print(f"Falco cgroup current memory: {memory:.1f} MiB")
+print(f"Falco five-second CPU average: {cpu_percent:.1f}% of one vCPU")
+PY
+free -m | awk '/^Mem:/ {printf "Node memory available: %s MiB of %s MiB\n", $7, $2}'
+REMOTE
+)
+observed=$(run_ssm "$node" "$node_probe")
+printf '%s\n' "$observed" | sed '/^event-digest=/d'
+digest=$(sed -n 's/^event-digest=//p' <<<"$observed")
+[[ "$digest" =~ ^[0-9a-f]{64}$ ]]
+
+archive_probe=$(cat <<'REMOTE'
+python3 - "$digest" <<'PY'
+import hashlib
+import json
+import sys
+
+digest = sys.argv[1]
+with open("/var/ossec/logs/archives/archives.json") as events:
+    for line in events:
+        if "Shell Started in SecuCorp Workload" not in line:
+            continue
+        record = json.loads(line)
+        if (record.get("agent", {}).get("name") != "secucorp-k3s"
+                or record.get("location") != "/var/log/secucorp-falco/events.json"):
+            continue
+        try:
+            event = json.loads(record.get("full_log", "{}"))
+        except (TypeError, ValueError):
+            continue
+        fields = event.get("output_fields")
+        if not isinstance(fields, dict):
+            continue
+        fields.pop("evt.time", None)
+        payload = json.dumps(event, sort_keys=True, separators=(",", ":")).encode()
+        if hashlib.sha256(payload).hexdigest() == digest:
+            print("Wazuh archived the same Falco runtime event.")
+            break
+PY
+REMOTE
+)
+for attempt in {1..6}; do
+  result=$(run_ssm "$manager" "digest='$digest'
+$archive_probe")
+  if [[ "$result" == 'Wazuh archived the same Falco runtime event.' ]]; then
+    printf '%s\n' "$result"
+    exit 0
+  fi
+  sleep 5
+done
+printf '%s\n' 'Matching Falco event has not appeared in Wazuh.' >&2
+exit 1

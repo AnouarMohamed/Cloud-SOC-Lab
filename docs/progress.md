@@ -22,8 +22,13 @@ is running locally.
   from its pod, and produced a Restricted admission rejection in
   server-side dry run. Wazuh archived the same API audit event from
   `secucorp-k3s`. The live check recorded 6,817 MiB available memory and
-  a one-minute load average of 0.43. Falco and the other optional
-  Kubernetes services remain separate stages.
+  a one-minute load average of 0.43 before the runtime sensor stage.
+- Falco 0.45.2 runs with modern eBPF on the existing node.
+  A benign workload shell generated a Falco event that matched the
+  Wazuh archive. The sensor used 38.2 MiB of memory and averaged
+  0.3% of one vCPU over five seconds. The separate Kubernetes
+  admission audit check also passed. Argo CD, Kyverno, Trivy and
+  Kubernetes Traffic Mirroring remain separate stages.
 
 ## Phase 5 case review
 

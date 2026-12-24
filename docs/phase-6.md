@@ -113,12 +113,58 @@ A refreshed plan returned no changes. Live EC2 checks confirmed
 the encrypted disk, IMDSv2 settings, private inventory, and lack of
 node security group ingress. The schedule target included the node.
 
-Falco, Argo CD, Kyverno, Trivy and Kubernetes Traffic Mirroring are
+Argo CD, Kyverno, Trivy and Kubernetes Traffic Mirroring are
 separate stages. Measure the existing workload before adding any of
-these services. Record audit ingestion, detection alerts, and
-capacity observations independently.
+these services. Record audit ingestion, runtime alerts, and capacity
+observations independently.
 [K3s requirements](https://docs.k3s.io/installation/requirements) ·
 [K3s resource profiling](https://docs.k3s.io/reference/resource-profiling)
+
+## Falco runtime telemetry
+
+Falco runs as a local service on the existing private node. It uses
+the bundled modern eBPF driver and the existing K3s CRI socket for
+pod metadata. The sensor has no externally reachable listener or
+Kubernetes API credential. The workload rule reports shells started
+in `secucorp-k8s` and omits full command lines and general
+environment data. Falco writes JSON for the existing Wazuh agent.
+The service uses a 512 MiB soft memory threshold and a 768 MiB
+hard limit. Local log rotation retains three generations.
+[Falco 0.45.2 release](https://github.com/falcosecurity/falco/releases/tag/0.45.2) ·
+[Falco kernel event sources](https://falco.org/docs/concepts/event-sources/kernel/)
+
+The pinned Linux amd64 OCI manifest is
+`docker.io/falcosecurity/falco@sha256:27a94a2841d872ec5ff158f2c86a9d87b0b74503d0445d63cbd57d6d1545e102`.
+Extract `/usr/bin/falco` and `/usr/share/falco/plugins/libcontainer.so`
+from an unstarted local container of that image into
+`.local/phase-6/falco`. The playbook verifies each file's SHA-256
+after private SSM transfer. Use the same operator environment as
+the K3s play, then run:
+
+```bash
+export SECUCORP_FALCO_ARTIFACTS="$PWD/.local/phase-6/falco"
+(cd ansible && ../.local/ansible-runtime/bin/ansible-playbook playbooks/phase6-falco.yml)
+scripts/check-falco
+scripts/check-k8s
+```
+
+The runtime verifier executes a no-op shell in the existing health
+pod. It matches the real syscall rule event by pod, process ID and
+time, then compares its structured JSON with the event in the Wazuh
+manager archive. The comparison uses Falco's top-level timestamp
+and excludes the formatted `evt.time` field, whose representation
+differs in the archive. The check also samples sensor memory and CPU.
+
+On 2026-12-24, Falco detected the benign shell in the restricted
+health pod and Wazuh archived the matching event from `secucorp-k3s`.
+Only the scoped production rule was loaded and Falco had no TCP
+listener. The service cgroup had a startup peak of about 548 MiB,
+then used 38.2 MiB at the live check. Its five-second CPU sample
+averaged 0.3% of one vCPU. The node had 6,735 MiB available memory.
+Private HTTP, the metadata block, and the separate Kubernetes
+admission audit check still passed. The refreshed OpenTofu plan
+reported no changes. These measurements cover the current lab
+workload and a single runtime canary.
 
 ## Recording checklist for the verified workflow
 
@@ -133,8 +179,11 @@ capacity observations independently.
    HTTP 200, and the blocked metadata connection.
 4. Keep recording through the Restricted policy rejection and
    the Wazuh archive match for the same API audit event.
-5. End on the memory, disk and load observations and describe them
-   as the initial single-workload baseline.
+5. Run `scripts/check-falco`. Show the runtime shell event and the
+   matching Wazuh archive record. Show the short sensor CPU and
+   memory sample.
+6. End on the resource observations and describe the sample as
+   a single-workload baseline.
 
 Voice-over
 
@@ -143,4 +192,5 @@ Voice-over
 > the workstation connected. On the private Kubernetes node, the
 > health endpoint responds through SSM. The pod cannot reach instance
 > metadata. Restricted admission rejects a dry-run request, and Wazuh
-> archives the matching audit event.
+> archives the matching audit event. Falco also detects a benign
+> shell in the workload, and Wazuh archives that runtime event.

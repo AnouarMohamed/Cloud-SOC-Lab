@@ -71,6 +71,13 @@
     get_checksum: false
   register: pilot_agent_web_site
 
+- name: Check whether the Kubernetes runtime sensor is installed
+  ansible.builtin.stat:
+    path: /etc/systemd/system/secucorp-falco.service
+    get_checksum: false
+  register: pilot_agent_falco
+  when: pilot_agent_k8s_audit | default(false)
+
 - name: Configure telemetry collection and enrollment
   ansible.builtin.template:
     src: ossec.conf.j2

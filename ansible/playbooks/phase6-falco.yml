@@ -1,0 +1,166 @@
+---
+- name: Stage the private Kubernetes runtime sensor
+  hosts: phase6_k8s
+  become: true
+  gather_facts: false
+  vars:
+    falco_artifacts: "{{ lookup('ansible.builtin.env', 'SECUCORP_FALCO_ARTIFACTS', default=undef()) }}"
+    falco_install_dir: /opt/secucorp-falco/0.45.2
+    falco_files:
+      - name: falco
+        mode: "0755"
+        sha256: 702900ebeee85e03823f817af99a19fcc0389bfc8f9cacab251bcaac0981d02e
+      - name: libcontainer.so
+        mode: "0644"
+        sha256: 44dc72826376ca988ad349d990d93cd2d8e37ac98c99d071efe1e4054cb7b5ec
+  tasks:
+    - name: Confirm the private Kubernetes target
+      ansible.builtin.assert:
+        that:
+          - ec2_tags.Name == 'k3s'
+          - private_ip_address == '172.16.20.20'
+
+    - name: Require BTF and the existing K3s CRI socket
+      ansible.builtin.shell: |
+        test -r /sys/kernel/btf/vmlinux &&
+        test -S /run/k3s/containerd/containerd.sock
+      changed_when: false
+
+    - name: Create root-owned sensor directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0750"
+      loop:
+        - "{{ falco_install_dir }}"
+        - /etc/secucorp-falco
+        - /var/log/secucorp-falco
+
+    - name: Copy the pinned Falco binary and container plugin through SSM
+      ansible.builtin.copy:
+        src: "{{ falco_artifacts }}/{{ item.name }}"
+        dest: "{{ falco_install_dir }}/{{ item.name }}"
+        owner: root
+        group: root
+        mode: "{{ item.mode }}"
+      loop: "{{ falco_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: falco_copy
+
+    - name: Read the SHA-256 digests of the staged files
+      ansible.builtin.stat:
+        path: "{{ falco_install_dir }}/{{ item.name }}"
+        checksum_algorithm: sha256
+      loop: "{{ falco_files }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: falco_checks
+
+    - name: Require the digests from the verified OCI manifest
+      ansible.builtin.assert:
+        that: item.stat.checksum == item.item.sha256
+        quiet: true
+      loop: "{{ falco_checks.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+
+    - name: Install scoped Falco configuration
+      ansible.builtin.copy:
+        src: phase6-falco.yml
+        dest: /etc/secucorp-falco/falco.yml
+        owner: root
+        group: root
+        mode: "0640"
+      register: falco_config
+
+    - name: Install the workload shell detection
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../../detections/falco/workload-rules.yml"
+        dest: /etc/secucorp-falco/workload-rules.yml
+        owner: root
+        group: root
+        mode: "0640"
+      register: falco_rules
+
+    - name: Validate the installed rule with the pinned engine
+      ansible.builtin.command: >-
+        {{ falco_install_dir }}/falco -c /etc/secucorp-falco/falco.yml
+        --validate /etc/secucorp-falco/workload-rules.yml
+      changed_when: false
+
+    - name: Precreate the restricted JSON event file
+      ansible.builtin.file:
+        path: /var/log/secucorp-falco/events.json
+        state: touch
+        owner: root
+        group: root
+        mode: "0640"
+        access_time: preserve
+        modification_time: preserve
+
+    - name: Bound retention of local runtime events
+      ansible.builtin.copy:
+        dest: /etc/logrotate.d/secucorp-falco
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          /var/log/secucorp-falco/events.json {
+              daily
+              maxsize 10M
+              rotate 3
+              missingok
+              notifempty
+              compress
+              delaycompress
+              create 0640 root root
+          }
+
+    - name: Install the local Falco service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/secucorp-falco.service
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          [Unit]
+          Description=SecuCorp Falco runtime sensor
+          Requires=k3s.service
+          After=k3s.service
+          [Service]
+          Type=simple
+          ExecStart={{ falco_install_dir }}/falco -c /etc/secucorp-falco/falco.yml
+          Restart=on-failure
+          RestartSec=5
+          UMask=0027
+          NoNewPrivileges=yes
+          PrivateTmp=yes
+          ProtectSystem=strict
+          ProtectHome=read-only
+          ProtectKernelModules=yes
+          ReadWritePaths=/var/log/secucorp-falco
+          LimitMEMLOCK=infinity
+          MemoryHigh=512M
+          MemoryMax=768M
+          [Install]
+          WantedBy=multi-user.target
+      register: falco_unit
+
+    - name: Start Falco without a Kubernetes workload or external listener
+      ansible.builtin.systemd_service:
+        name: secucorp-falco
+        daemon_reload: true
+        enabled: true
+        state: "{{ 'restarted' if falco_copy.changed or falco_config.changed or falco_rules.changed or falco_unit.changed else 'started' }}"
+
+    - name: Configure existing Wazuh agent collection for runtime events
+      ansible.builtin.include_role:
+        name: pilot_agent
+      vars:
+        pilot_agent_name: secucorp-k3s
+        pilot_agent_dmz_telemetry: false
+        pilot_agent_install_packages: false
+        pilot_agent_k8s_audit: true
