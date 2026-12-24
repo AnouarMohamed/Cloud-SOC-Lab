@@ -4,7 +4,11 @@ Updated 2026-12-24. The private foundation, Phase 2 core, Phase 3 sensors
 and Phase 4 evidence vault are deployed in Paris. The Phase 5 case pilot
 is running locally.
 
-## Current handoff: Phase 6 Kubernetes pilot
+## Phase 7 recording handoff
+
+The [silent recording checklist](phase-7.md) and [capture index](evidence/screenshots/README.md) cover the live eight-host demonstration. The startup script passed twice on the running roster. IRIS case 2, the read-only evidence gate and both Kubernetes archive checks passed. The owner kept `u3` connected. Containment and rollback remain deferred.
+
+## Phase 6 Kubernetes pilot
 
 - The Phase 5 review accepted the verified case handoff and evidence.
   The owner deferred containment. Live containment, rollback and the
@@ -172,8 +176,7 @@ the fleet (`secucorp-srv-ad`, `secucorp-u3`, `secucorp-s1`, `secucorp-s2`,
 `secucorp-u1`, `secucorp-u2`, and `ip-172-16-40-20`).
 Defer expansion beyond the eight deployed hosts
 while the current telemetry and Windows exercises fit on those hosts.
-The owner will record the final video using the Phase 7 checklist and
-voice-over.
+The owner will record the final video using the Phase 7 checklist.
 
 Tofu format, validate, and two mocked network tests passed. Ansible syntax
 passed and the SDK authenticated after adding the pinned botocore CRT extra.

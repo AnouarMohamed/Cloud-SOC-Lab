@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+cd "$(dirname "$0")/.."
+case "${1:-run}:$#" in run:0|--check:1) ;; *) echo 'Usage: scripts/start-demo-lab [--check]' >&2; exit 2;; esac
+stage='account and private inputs'
+trap 'echo "Failed stage: $stage" >&2' ERR
+export AWS_PAGER='' LAB_REGION=eu-west-3
+inputs=.local/phase-6/lab.tfvars.json
+LAB_ACCOUNT_ID=$(jq -er 'select(.lab_egress == false).account_id' "$inputs")
+export LAB_ACCOUNT_ID
+source scripts/lib/lab-ssm.sh
+echo 'AWS account matched.'
+stage='Free plan and credits'
+aws freetier get-account-plan-state --region us-east-1 --output json | jq -e '
+.accountPlanType=="FREE" and .accountPlanStatus=="ACTIVE" and (.accountPlanRemainingCredits.amount | type=="number" and .>0)' >/dev/null
+echo 'Free plan active with credits.'
+stage='private roster and egress'
+cloud() { aws --region "$region" --output json "$@"; }
+fleet=$(cloud ec2 describe-instances --filters Name=instance-state-name,Values=running,pending,stopping,stopped)
+inventory=$(jq '[.Reservations[].Instances[] | {id:.InstanceId, name:([.Tags[]?|select(.Key=="Name").Value][0]),
+lab:any(.Tags[]?;.Key=="Project" and .Value=="SecuCorpCloudSOC"),state:.State.Name,
+vpc:.VpcId,public:.PublicIpAddress,type:.InstanceType,subnet:.SubnetId}]' <<<"$fleet")
+roster=$(jq '[.[]|select(.lab)]' <<<"$inventory")
+blocking_spares=$(jq -r '[.[]|select((.name=="u1" or .name=="u2") and .state!="stopped") | "\(.name) (\(.state))"]|join(", ")' <<<"$roster")
+if [[ -n "$blocking_spares" ]]; then
+  echo "Both spares must be stopped. Blocking: $blocking_spares" >&2
+  exit 1
+fi
+jq -e '([.[].name]|sort)==("fw-nips k3s nids s1 s2 siem srv-ad u1 u2 u3"|split(" ")) and
+([.[].vpc]|unique|length)==1 and all(.[];.public==null and .state!="stopping" and
+(if (.name=="u1" or .name=="u2") then .state=="stopped" else true end))' <<<"$roster" >/dev/null
+vpc=$(jq -r '.[0].vpc' <<<"$roster")
+cloud ec2 describe-route-tables --filters "Name=vpc-id,Values=$vpc" | jq -e --argjson hosts "$roster" '
+.RouteTables as $tables | all($hosts[]; .subnet as $s | .name as $name |
+([$tables[]|select(any(.Associations[]?;.SubnetId==$s))][0] //
+ [$tables[]|select(any(.Associations[]?;.Main))][0]) |
+.Routes!=null and all(.Routes[];(.DestinationCidrBlock!="0.0.0.0/0" or ($name=="fw-nips" and ((.GatewayId // "")|startswith("igw-")))) and .DestinationIpv6CidrBlock!="::/0"))' >/dev/null
+stage='projected regional vCPU quota'
+quota=$(cloud service-quotas get-service-quota --service-code ec2 --quota-code L-1216C47A | jq -er '.Quota.Value')
+selected=$(jq '[.[]|select(.state=="running" or .state=="pending" or (.lab and .name!="u1" and .name!="u2"))]' <<<"$inventory")
+mapfile -t types < <(jq -r '[.[].type]|unique[]' <<<"$selected")
+capacity=$(cloud ec2 describe-instance-types --instance-types "${types[@]}" | jq '[.InstanceTypes[]|{key:.InstanceType,value:.VCpuInfo.DefaultVCpus}]|from_entries')
+usage=$(jq -er --argjson cap "$capacity" 'map($cap[.type] // error("unknown type"))|add' <<<"$selected")
+jq -r 'sort_by(.name)[]|"\(.name)  \(.state)"' <<<"$roster"
+echo "Projected regional vCPUs: $usage / $quota"
+jq -en --argjson used "$usage" --argjson limit "$quota" '$used <= $limit' >/dev/null
+missing=$(jq -r '[.[]|select(.state=="stopped" and .name!="u1" and .name!="u2").name]|join(" ")' <<<"$roster")
+echo "Would start: ${missing:-none}"
+[[ ${1:-} != --check ]] || exit 0
+for group in 'fw-nips siem srv-ad s1 s2 u3' 'nids k3s'; do
+  stage="startup and SSM readiness for $group"
+  hosts=()
+  for host in $group; do
+    [[ " $missing " != *" $host "* ]] || hosts+=("$host")
+  done
+  if (( ${#hosts[@]} )); then
+    LAB_HOSTS=$(IFS=,; echo "${hosts[*]}") scripts/lab-power start >/dev/null
+  fi
+  ids=$(jq -r --arg names "$group" '[.[]|select(.name as $n|$names|split(" ")|index($n)).id]|join(",")' <<<"$roster")
+  online=false
+  for attempt in {1..40}; do
+    if cloud ssm describe-instance-information --filters "Key=InstanceIds,Values=$ids" | jq -e --arg ids "$ids" '
+    ([.InstanceInformationList[]|select(.PingStatus=="Online").InstanceId]|sort)==($ids|split(",")|sort)' >/dev/null; then online=true; break; fi
+    sleep 6
+  done
+  "$online"
+  if [[ $group == fw-nips* ]]; then stage='core health'; timeout 8m make -s check-core; fi
+done
+stage='existing local IRIS'
+iris=$PWD/.local/phase-5/iris
+compose=(docker compose --project-name secucorp-iris --env-file "$iris/.env" -f "$iris/docker-compose.yml" -f playbooks/iris-local.override.yml)
+"${compose[@]}" start >/dev/null
+[[ $("${compose[@]}" port nginx 443) == 127.0.0.1:18445 ]]
+curl --silent --fail --retry 15 --retry-all-errors --retry-delay 2 --max-time 5 --cacert "$iris/certificates/rootCA/irisRootCACert.pem" https://127.0.0.1:18445/ >/dev/null
+echo 'IRIS reachable on loopback.'
+for stage in scripts/check-k8s scripts/check-falco; do timeout 8m "$stage"; done
