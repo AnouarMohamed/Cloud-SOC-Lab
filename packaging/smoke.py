@@ -47,6 +47,7 @@ def main():
     tools = next(p for p in release["packages"] if p["kind"] == "runtime")
     image = tools["image"] + ":" + release["version"]
     base = ["docker", "run", "--rm", "--platform", "linux/amd64", "--network", "none", "--read-only",
+            "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m",
             "--cap-drop", "ALL", "--security-opt", "no-new-privileges"]
     run(*base, image)
     for command in ("evidence-gate", "store-evidence", "iris-case", "import-dashboards"):
