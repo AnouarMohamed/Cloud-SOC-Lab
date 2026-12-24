@@ -105,9 +105,36 @@ AWS. A read-only OpenTofu refresh against the Phase 4 inputs returned
 no changes. The next live verification requires the owner's decision
 recorded in IRIS and actual acquisition receipts from the approved host.
 
+## Case 2 acquisition
+
+The owner approved memory and disk acquisition for `u3` / `PC-USER` in IRIS
+note 1. The note was checked against case 2, the AWS instance ID, and the
+stored creation time before collecting evidence.
+
+- The encrypted EBS snapshot was requested from the attached encrypted root
+  volume and tagged `SecuCorpCase=IRIS-2`. The checker blocked while AWS
+  reported it pending.
+- The pinned Velociraptor 0.77.6 offline collector used the built-in
+  `Windows.Memory.Acquisition` artifact and S2 compression. Its log showed
+  3,998,926,932 image bytes and no errors. The X.509-protected archive was
+  3,363,792,586 bytes. The evidence directory was restricted to SYSTEM and
+  Administrators.
+- The upload used one short-lived S3 PUT scoped to the case object. The URL
+  was encrypted to a temporary Windows certificate for delivery and the
+  certificate key was removed after use. The operator verified the object
+  and custody manifest versions, SHA-256, KMS encryption and governance
+  retention. The receipt is `.local/phase-5/IRIS-2/memory-receipt.json`.
+  A post-transfer check confirmed the temporary listener and scratch files
+  were gone.
+- The acquisition archive and private material stay in ignored storage or
+  the vault. The collector decryption key is stored in SecureString.
+
+[Velociraptor offline collection](https://docs.velociraptor.app/docs/deployment/offline_collections/) ·
+[Windows memory acquisition artifact](https://docs.velociraptor.app/artifact_references/pages/windows.memory.acquisition/)
+
 ## Remaining integration
 
 Shuffle callbacks, MISP, Velociraptor and live memory capture are outside this
-pilot. A case notification, completed-snapshot and memory round trip, and
-containment still need live verification. No live isolation is triggered by
-the case bridge or readiness checker.
+pilot's automated workflow. A case notification and containment still need
+live verification. The case bridge and readiness checker leave isolation to
+the operator.

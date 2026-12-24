@@ -11,10 +11,11 @@ is running locally.
 - IRIS case 2 is linked to alert 1 and the real indexed Wazuh alert for
   rule 100110. A replay checked the live link and returned the existing
   pending case. No additional case was created.
-- The read-only evidence gate failed closed without approval, memory
-  receipt and snapshot inputs. The owner still needs to select the
-  affected instance and record an explicit decision in IRIS. Real
-  acquisition, evidence verification and containment remain open.
+- The owner approved evidence acquisition from `u3` in IRIS note 1.
+  Real Windows memory was captured, then the encrypted archive and its
+  custody manifest were verified in the evidence vault. The read-only
+  gate remained closed while the encrypted EBS snapshot was pending.
+  See the case runbook for custody details. Containment remains open.
 - The canonical egress-off Phase 4 inputs still return a no-change plan.
   The seven core and NIDS instances were running and both spare Linux
   clients were stopped at the latest inventory. No AWS compute was
