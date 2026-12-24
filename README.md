@@ -22,6 +22,7 @@ IRIS screenshots, verified results and remaining work.
 - [Phase 7 startup and recording checklist](docs/phase-7.md)
 - [Live SIEM and IRIS screenshot index](docs/evidence/screenshots/report-2026-12-24/README.md)
 - [GHCR packages, toolbox and versioned source bundles](docs/packages.md)
+- [Download release v0.1.0](https://github.com/AnouarMohamed/Cloud-SOC-Lab/releases/tag/v0.1.0)
 - [Version decisions](docs/versions.md)
 
 Default region: `eu-west-3`. Access: SSM only. Egress: off by default.

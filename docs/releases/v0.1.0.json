@@ -1,0 +1,144 @@
+{
+  "schema_version": 1,
+  "version": "v0.1.0",
+  "revision": "fb1d179eabbebb979e7999d77794fd2d780e6571",
+  "source": "https://github.com/AnouarMohamed/Cloud-SOC-Lab",
+  "created": "2026-12-24T09:55:21Z",
+  "packages": [
+    {
+      "name": "cloud-soc-lab-tools",
+      "kind": "runtime",
+      "description": "Python operator tools for evidence checks, custody uploads, IRIS case handoff and dashboard import",
+      "context": "contexts/tools",
+      "archive": "cloud-soc-lab-tools-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-tools",
+      "files": 14,
+      "digest": "sha256:3c6adf6e55d6898cf940b322f0526834fa04b87cc2619011f8c26568a4a9d2bc",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-detections",
+      "kind": "bundle",
+      "description": "SecuCorp Wazuh rules and decoders, Sigma detections and Falco workload rules",
+      "context": "contexts/detections",
+      "archive": "cloud-soc-lab-detections-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-detections",
+      "files": 19,
+      "digest": "sha256:e95010c58de41498e5b58466b229fce1bbeaa0a4d83528909cc66dec0eb9bcec",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-dashboards",
+      "kind": "bundle",
+      "description": "Four Wazuh investigation dashboards with their generator and import helper",
+      "context": "contexts/dashboards",
+      "archive": "cloud-soc-lab-dashboards-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-dashboards",
+      "files": 8,
+      "digest": "sha256:02594df0df354625d48c9b04e5519c47f7f7e52c8f7aae02ecce624f454aac7b",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-opentofu",
+      "kind": "bundle",
+      "description": "OpenTofu foundation, local modules, provider locks and mocked infrastructure tests",
+      "context": "contexts/opentofu",
+      "archive": "cloud-soc-lab-opentofu-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-opentofu",
+      "files": 26,
+      "digest": "sha256:43c844a391327742d91488509184e3b18a0a223b924ecb6166bd7c21809893d3",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-ansible",
+      "kind": "bundle",
+      "description": "Pinned collection requirements, private host provisioning playbooks and telemetry roles",
+      "context": "contexts/ansible",
+      "archive": "cloud-soc-lab-ansible-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-ansible",
+      "files": 53,
+      "digest": "sha256:686f690d6e03be45a08f0aac6fe27648a6da0ab01eb8d70ee253a7f3fefb2e06",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-response",
+      "kind": "bundle",
+      "description": "Operator-run Wazuh to IRIS handoff, evidence readiness gate and local IRIS configuration templates",
+      "context": "contexts/response",
+      "archive": "cloud-soc-lab-response-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-response",
+      "files": 12,
+      "digest": "sha256:c4ed4a66e3078f8fc1e89c6e0adab85c4d52e90446036f9035e126312d445491",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-forensics",
+      "kind": "bundle",
+      "description": "Evidence uploader and chain-of-custody template with acquisition and verification procedures",
+      "context": "contexts/forensics",
+      "archive": "cloud-soc-lab-forensics-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-forensics",
+      "files": 10,
+      "digest": "sha256:63ad97576d87c171ed191cdee916a738d57feb2b334678cab6474de0f50563e7",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-kubernetes",
+      "kind": "bundle",
+      "description": "Private K3s workload and audit policies, Falco configuration and defensive telemetry checks",
+      "context": "contexts/kubernetes",
+      "archive": "cloud-soc-lab-kubernetes-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-kubernetes",
+      "files": 16,
+      "digest": "sha256:d51648211d5e37f0ddcee580e9972464d9c4b5dc201bc761d176bb6dffa81330",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    },
+    {
+      "name": "cloud-soc-lab-report",
+      "kind": "bundle",
+      "description": "Illustrated lab report, original architecture, reviewed screenshots and public runbooks",
+      "context": "contexts/report",
+      "archive": "cloud-soc-lab-report-v0.1.0.tar.gz",
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-report",
+      "files": 46,
+      "digest": "sha256:b2efaffa22ea2f61746d1f1dba8762a148b296dacabc422be39c21d171203300",
+      "tags": [
+        "v0.1.0",
+        "sha-fb1d179eabbe",
+        "latest"
+      ]
+    }
+  ]
+}

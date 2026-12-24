@@ -20,6 +20,14 @@ floating tag or guessed checksum. Recheck security advisories at each phase.
 | Kali | Official Marketplace image, explicit owner/product/version filters; subscription required | https://www.kali.org/docs/cloud/aws/ |
 | Infrastructure modules | Local modules only, versioned with repository commit; no floating external module dependency | This repository |
 
+GHCR release pins verified on 2026-12-24:
+
+| Component | Verified pin | Source |
+|---|---|---|
+| Operator toolbox Python | `3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0` | Official Docker Library Python registry manifests |
+| Toolbox SDK and dependencies | Eight exact wheels with PyPI-verified SHA-256, including boto3/botocore `1.45.8` and awscrt `0.38.3` | [Hash lock](../packaging/requirements.lock), official PyPI release metadata |
+| SecuCorp OCI packages | Nine public `v0.1.0` images, verified anonymously by digest | [Release index](releases/v0.1.0.json) |
+
 Ubuntu discovery parameter:
 `/aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id`.
 Windows discovery uses the public `/aws/service/ami-windows-latest` hierarchy.

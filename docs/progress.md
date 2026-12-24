@@ -6,12 +6,19 @@ is running locally.
 
 ## GHCR packaging
 
-Nine package definitions and a tag-triggered release workflow are prepared:
-one Python operator toolbox and eight content bundles. Build inputs come
-from an explicit Git commit and reject private inputs and raw evidence.
-Local image tests and registry publication verification are pending. The
-[package runbook](packages.md) records contents, usage, pins and visibility.
-This work makes no AWS deployment change.
+[Release v0.1.0](https://github.com/AnouarMohamed/Cloud-SOC-Lab/releases/tag/v0.1.0)
+published nine public GHCR packages: one Python operator toolbox and eight
+content bundles. All nine were pulled anonymously by digest and their exact
+payloads verified against file manifests. The downloaded toolbox passed all
+four command help checks and three response-gate tests without network
+access. Five release-boundary tests and the package/OpenTofu GitHub CI passed.
+The public release supplies nine archives, the report PDF, a digest index and
+checksums; every archive manifest and asset checksum matched. Build inputs
+come from the recorded Git commit and reject private inputs and raw evidence.
+The [package runbook](packages.md), [digest index](releases/v0.1.0.json) and
+[verification record](releases/v0.1.0-verification.json) cover usage and results.
+This work made no AWS deployment change. Live AWS operations from inside the
+toolbox remain untested; the release tests exercised offline behaviour.
 
 ## Phase 7 recording handoff
 

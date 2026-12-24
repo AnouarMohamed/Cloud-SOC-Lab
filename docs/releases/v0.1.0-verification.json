@@ -1,0 +1,87 @@
+{
+  "version": "v0.1.0",
+  "revision": "fb1d179eabbebb979e7999d77794fd2d780e6571",
+  "release_checksums": "passed",
+  "archive_manifests": "passed",
+  "downloaded_image_smoke_tests": "passed",
+  "packages": [
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-tools",
+      "digest": "sha256:3c6adf6e55d6898cf940b322f0526834fa04b87cc2619011f8c26568a4a9d2bc",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-detections",
+      "digest": "sha256:e95010c58de41498e5b58466b229fce1bbeaa0a4d83528909cc66dec0eb9bcec",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-dashboards",
+      "digest": "sha256:02594df0df354625d48c9b04e5519c47f7f7e52c8f7aae02ecce624f454aac7b",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-opentofu",
+      "digest": "sha256:43c844a391327742d91488509184e3b18a0a223b924ecb6166bd7c21809893d3",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-ansible",
+      "digest": "sha256:686f690d6e03be45a08f0aac6fe27648a6da0ab01eb8d70ee253a7f3fefb2e06",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-response",
+      "digest": "sha256:c4ed4a66e3078f8fc1e89c6e0adab85c4d52e90446036f9035e126312d445491",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-forensics",
+      "digest": "sha256:63ad97576d87c171ed191cdee916a738d57feb2b334678cab6474de0f50563e7",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-kubernetes",
+      "digest": "sha256:d51648211d5e37f0ddcee580e9972464d9c4b5dc201bc761d176bb6dffa81330",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    },
+    {
+      "image": "ghcr.io/anouarmohamed/cloud-soc-lab-report",
+      "digest": "sha256:b2efaffa22ea2f61746d1f1dba8762a148b296dacabc422be39c21d171203300",
+      "visibility": "public",
+      "repository": "AnouarMohamed/Cloud-SOC-Lab",
+      "anonymous_pull": "passed",
+      "anonymous_manifest": "passed"
+    }
+  ],
+  "anonymous_tag_digest_checks": "passed",
+  "verified_utc": "2026-12-24T10:03:11+00:00",
+  "package_workflow": "https://github.com/AnouarMohamed/Cloud-SOC-Lab/actions/runs/51560386328",
+  "opentofu_workflow": "https://github.com/AnouarMohamed/Cloud-SOC-Lab/actions/runs/51560386329",
+  "public_release": "https://github.com/AnouarMohamed/Cloud-SOC-Lab/releases/tag/v0.1.0",
+  "public_asset_download": "passed"
+}

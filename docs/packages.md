@@ -5,6 +5,12 @@ source/configuration bundles under `ghcr.io/anouarmohamed/`. They distribute
 the existing lab components. Deploy the infrastructure through the reviewed
 OpenTofu procedure and configure it with Ansible.
 
+**Published release:** [v0.1.0](https://github.com/AnouarMohamed/Cloud-SOC-Lab/releases/tag/v0.1.0).
+On 24 December 2026 all nine packages were public and passed anonymous pulls
+by digest, downloaded-image payload checks and offline toolbox tests.
+The [digest index](releases/v0.1.0.json) records the exact image references;
+the [verification record](releases/v0.1.0-verification.json) records results.
+
 ## Package catalogue
 
 Each name below has the prefix `ghcr.io/anouarmohamed/cloud-soc-lab-`.
